@@ -1,0 +1,28 @@
+services:
+  pinchtube:
+    image: ghcr.io/cosmicthing2/pinchtube:latest
+    container_name: pinchtube
+    restart: unless-stopped
+    ports:
+      - "8150:8080"
+
+    environment:
+      PUID: 1000
+      PGID: 1000
+      TZ: Etc/UTC
+      SECURE_COOKIES: "auto"
+      TRUST_PROXY: "false"
+      LOG_LEVEL: info
+      INFO_DIR: /data/inf
+
+    volumes:
+      # Replace ./media with your absolute media-library path if necessary.
+      - /mnt/storage/data/:/media:ro
+
+      # Persistent files in this project.
+      # Database, accounts and application settings: ./config/ytmedia.db
+      - /root/.workflow/bd/config:/config
+      # Editable mirrored metadata: ./data/inf
+      - /root/.workflow/bd/data:/data
+      # Generated thumbnails and transcoding cache; safe to delete.
+      - /root/.workflow/bd/cache:/cache

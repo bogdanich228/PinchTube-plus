@@ -1,0 +1,108 @@
+import { useEffect, useState } from 'react';
+import { api, type ActorDto, type TagDto, type VideoDto } from '../lib/api';
+import { Dialog } from './Common';
+
+/** Edits the authoritative .nfo copy in /data/inf, never the media mount. */
+export function VideoMetadataDialog({ video, actors, tags, onChanged, onClose }: {
+  video: VideoDto;
+  actors: ActorDto[];
+  tags: TagDto[];
+  onChanged: (video: VideoDto, actors: ActorDto[], tags: TagDto[]) => void;
+  onClose: () => void;
+}) {
+  const [title, setTitle] = useState(video.title);
+  const [plot, setPlot] = useState(video.plot ?? '');
+  const [aired, setAired] = useState(video.aired ? new Date(video.aired).toISOString().slice(0, 10) : '');
+  const [youtubeId, setYoutubeId] = useState(video.youtubeId ?? '');
+  const [allActors, setAllActors] = useState<ActorDto[]>([]);
+  const [actorIds, setActorIds] = useState(() => new Set(actors.map((actor) => actor.id)));
+  const [actorPickerOpen, setActorPickerOpen] = useState(false);
+  const [actorSearch, setActorSearch] = useState('');
+  const [allTags, setAllTags] = useState<TagDto[]>([]);
+  const [tagIds, setTagIds] = useState(() => new Set(tags.map((tag) => tag.id)));
+  const [tagPickerOpen, setTagPickerOpen] = useState(false);
+  const [tagSearch, setTagSearch] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    void api.get<{ items: ActorDto[] }>('/api/actors').then((data) => setAllActors(data.items)).catch(() => {});
+    void api.get<{ items: TagDto[] }>('/api/tags').then((data) => setAllTags(data.items)).catch(() => {});
+  }, []);
+
+  const save = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const result = await api.put<{ video: VideoDto; actors: ActorDto[]; tags: TagDto[] }>(`/api/videos/${video.id}/metadata`, { title, plot, aired, youtubeId, actorIds: [...actorIds], tagIds: [...tagIds] });
+      onChanged(result.video, result.actors, result.tags);
+      onClose();
+    } catch (err: any) {
+      setError(err?.message ?? 'Metadata could not be saved');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const matchingActors = allActors.filter((actor) => actor.name.toLocaleLowerCase().includes(actorSearch.trim().toLocaleLowerCase()));
+  const selectedActors = allActors.filter((actor) => actorIds.has(actor.id));
+  const selectedTags = allTags.filter((tag) => tagIds.has(tag.id));
+  const matchingTags = allTags.filter((tag) => tag.name.toLocaleLowerCase().includes(tagSearch.trim().toLocaleLowerCase()));
+
+  return (
+    <Dialog title="Edit video metadata" onClose={onClose} width={600}>
+      {error ? <div className="notice error">{error}</div> : null}
+      <div className="field">
+        <label htmlFor="video-edit-title">Title</label>
+        <input id="video-edit-title" className="input" value={title} maxLength={200} onChange={(event) => setTitle(event.target.value)} />
+      </div>
+      <div className="field">
+        <label>Tags</label>
+        {allTags.length ? <div className="actor-select">
+          <button type="button" className="input actor-select-toggle" onClick={() => setTagPickerOpen((open) => !open)} aria-expanded={tagPickerOpen}>
+            <span>{selectedTags.length ? selectedTags.map((tag) => `#${tag.name}`).join(', ') : 'Choose tags'}</span><span aria-hidden="true">⌄</span>
+          </button>
+          {tagPickerOpen ? <div className="actor-select-menu">
+            <input className="input" autoFocus value={tagSearch} placeholder="Search tags" onChange={(event) => setTagSearch(event.target.value)} />
+            <div className="actor-select-options">{matchingTags.length ? matchingTags.map((tag) => <label key={tag.id} className="actor-option"><input type="checkbox" checked={tagIds.has(tag.id)} onChange={() => setTagIds((current) => { const next = new Set(current); if (next.has(tag.id)) next.delete(tag.id); else next.add(tag.id); return next; })} /><span>#{tag.name}</span></label>) : <div className="hint">No tags match the search.</div>}</div>
+          </div> : null}
+        </div> : <div className="hint">Create tags from the Tags menu first.</div>}
+      </div>
+      <div className="field">
+        <label>Actors</label>
+        {allActors.length ? <div className="actor-select">
+          <button type="button" className="input actor-select-toggle" onClick={() => setActorPickerOpen((open) => !open)} aria-expanded={actorPickerOpen}>
+            <span>{selectedActors.length ? selectedActors.map((actor) => actor.name).join(', ') : 'Choose actors'}</span><span aria-hidden="true">⌄</span>
+          </button>
+          {actorPickerOpen ? <div className="actor-select-menu">
+            <input className="input" autoFocus value={actorSearch} placeholder="Search actors" onChange={(event) => setActorSearch(event.target.value)} />
+            <div className="actor-select-options">
+              {matchingActors.length ? matchingActors.map((actor) => <label key={actor.id} className="actor-option">
+                <input type="checkbox" checked={actorIds.has(actor.id)} onChange={() => setActorIds((current) => {
+                  const next = new Set(current); if (next.has(actor.id)) next.delete(actor.id); else next.add(actor.id); return next;
+                })} />
+                <span>{actor.name}</span>
+              </label>) : <div className="hint">No actors match the search.</div>}
+            </div>
+          </div> : null}
+        </div> : <div className="hint">Create actors from the Actors menu first.</div>}
+      </div>
+      <div className="field">
+        <label htmlFor="video-edit-description">Description</label>
+        <textarea id="video-edit-description" className="input channel-edit-plot" value={plot} maxLength={20000} onChange={(event) => setPlot(event.target.value)} />
+      </div>
+      <div className="field">
+        <label htmlFor="video-edit-aired">Release date</label>
+        <input id="video-edit-aired" className="input" type="date" value={aired} onChange={(event) => setAired(event.target.value)} />
+      </div>
+      <div className="field">
+        <label htmlFor="video-edit-youtube">YouTube ID</label>
+        <input id="video-edit-youtube" className="input" value={youtubeId} maxLength={64} onChange={(event) => setYoutubeId(event.target.value)} />
+      </div>
+      <div className="download-actions" style={{ justifyContent: 'flex-end', marginTop: 12 }}>
+        <button className="btn" onClick={onClose} disabled={busy}>Cancel</button>
+        <button className="btn primary" onClick={() => void save()} disabled={busy}>{busy ? 'Saving…' : 'Save metadata'}</button>
+      </div>
+    </Dialog>
+  );
+}
