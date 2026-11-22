@@ -52,7 +52,6 @@ const NAV = [
   { to: '/channels', label: 'Channels', Icon: IconChannels, end: false, tab: null },
   { to: '/queue', label: 'Queue', Icon: IconQueue, end: false, tab: null },
   { to: '/playlists', label: 'Playlists', Icon: IconPlaylist, end: false, tab: null },
-  { to: '/downloads', label: 'Downloads', Icon: IconDownload, end: false, tab: null },
   { to: '/actors', label: 'Actors', Icon: IconUsers, end: false, tab: null },
   { to: '/tags', label: 'Tags', Icon: IconMore, end: false, tab: null },
 ];
@@ -63,23 +62,6 @@ const SETTINGS_NAV = [
   { to: '/settings?tab=security', label: 'Security', Icon: IconShield, end: true, tab: 'security', admin: false },
   { to: '/settings?tab=appearance', label: 'Appearance', Icon: IconSettings, end: true, tab: 'appearance', admin: false },
   { to: '/settings?tab=system', label: 'System', Icon: IconSettings, end: true, tab: 'system', admin: true },
-];
-
-/**
- * A phone has room for five tabs, so the queue, playlists and downloads share
- * one "Library" tab; the pages themselves carry a switch between them.
- */
-const TABS = [
-  { to: '/', label: 'Home', Icon: IconHome, match: (p: string) => p === '/' },
-  { to: '/videos', label: 'Videos', Icon: IconGrid, match: (p: string) => p.startsWith('/videos') },
-  { to: '/channels', label: 'Channels', Icon: IconChannels, match: (p: string) => p.startsWith('/channel') },
-  {
-    to: '/library',
-    label: 'Library',
-    Icon: IconLibrary,
-    match: (p: string) =>
-      p.startsWith('/queue') || p.startsWith('/playlist') || p.startsWith('/downloads') || p.startsWith('/actor') || p.startsWith('/tag') || p === '/library',
-  },
 ];
 
 /** How long after leaving a video to check, so its last progress save has landed. */
@@ -127,6 +109,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [query, setQuery] = useState('');
   const [navOpen, setNavOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
+  const [mobileMenu, setMobileMenu] = useState<'videos' | 'library' | 'other' | 'account' | null>(null);
   const profileMenu = useRef<HTMLDivElement>(null);
   /**
    * The drawer only animates once ☰ has been pressed. Switching into theater
@@ -142,18 +125,20 @@ export function AppShell({ children }: { children: ReactNode }) {
   useEffect(() => {
     setNavOpen(false);
     setProfileOpen(false);
+    setMobileMenu(null);
   }, [location.pathname]);
 
   // Escape closes either open menu.
   useEffect(() => {
-    if (!navOpen && !profileOpen) return;
+    if (!navOpen && !profileOpen && !mobileMenu) return;
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') setNavOpen(false);
       if (event.key === 'Escape') setProfileOpen(false);
+      if (event.key === 'Escape') setMobileMenu(null);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [navOpen, profileOpen]);
+  }, [navOpen, profileOpen, mobileMenu]);
 
   // A profile menu should behave like a native menu: clicking elsewhere closes it.
   useEffect(() => {
@@ -292,6 +277,10 @@ export function AppShell({ children }: { children: ReactNode }) {
                 <IconSettings />
                 <span>Settings</span>
               </Link>
+              <Link className="profile-menu-item" to="/downloads" role="menuitem">
+                <IconDownload />
+                <span>Downloads</span>
+              </Link>
               <button className="profile-menu-item" role="menuitem" onClick={() => void logout()}>
                 <IconLogout />
                 <span>Sign out</span>
@@ -341,17 +330,42 @@ export function AppShell({ children }: { children: ReactNode }) {
         <main className="main">{children}</main>
       </div>
 
+      {mobileMenu ? (
+        <div className="mobile-nav-menu" role="menu">
+          {mobileMenu === 'videos' ? (
+            <>
+              <Link to="/videos" className="mobile-nav-item" role="menuitem"><IconGrid />All videos</Link>
+              <Link to="/channels" className="mobile-nav-item" role="menuitem"><IconChannels />Channels</Link>
+              <Link to="/playlists" className="mobile-nav-item" role="menuitem"><IconPlaylist />Playlists</Link>
+            </>
+          ) : null}
+          {mobileMenu === 'library' ? (
+            <>
+              <Link to="/tags" className="mobile-nav-item" role="menuitem"><IconMore />Tags</Link>
+              <Link to="/actors" className="mobile-nav-item" role="menuitem"><IconUsers />Actors</Link>
+            </>
+          ) : null}
+          {mobileMenu === 'other' ? (
+            <Link to="/queue" className="mobile-nav-item" role="menuitem"><IconQueue />Queue</Link>
+          ) : null}
+          {mobileMenu === 'account' ? (
+            <>
+              <div className="mobile-nav-account">{user?.username ?? 'Account'}</div>
+              <Link to="/settings" className="mobile-nav-item" role="menuitem"><IconSettings />Settings</Link>
+              <Link to="/downloads" className="mobile-nav-item" role="menuitem"><IconDownload />Downloads</Link>
+              <button className="mobile-nav-item" role="menuitem" onClick={() => void logout()}><IconLogout />Sign out</button>
+            </>
+          ) : null}
+        </div>
+      ) : null}
+
       {/* ---- phone tab bar ---- */}
       <nav className="tabbar">
-        {TABS.map(({ to, label, Icon, match }) => (
-          <Link key={to} to={to} className={match(location.pathname) ? 'tab active' : 'tab'}>
-            <span className="tab-icon">
-              <Icon />
-              {to === '/library' && queueCount > 0 ? <span className="dot" /> : null}
-            </span>
-            <span>{label}</span>
-          </Link>
-        ))}
+        <Link to="/" className={location.pathname === '/' ? 'tab active' : 'tab'}><IconHome /><span>Home</span></Link>
+        <button className={location.pathname.startsWith('/videos') || location.pathname.startsWith('/channel') || location.pathname.startsWith('/playlist') ? 'tab active' : 'tab'} onClick={() => setMobileMenu((menu) => menu === 'videos' ? null : 'videos')} aria-expanded={mobileMenu === 'videos'}><IconGrid /><span>Videos</span></button>
+        <button className={location.pathname.startsWith('/tag') || location.pathname.startsWith('/actor') ? 'tab active' : 'tab'} onClick={() => setMobileMenu((menu) => menu === 'library' ? null : 'library')} aria-expanded={mobileMenu === 'library'}><IconLibrary /><span>Library</span></button>
+        <button className={location.pathname.startsWith('/queue') ? 'tab active' : 'tab'} onClick={() => setMobileMenu((menu) => menu === 'other' ? null : 'other')} aria-expanded={mobileMenu === 'other'}><span className="tab-icon"><IconQueue />{queueCount > 0 ? <span className="dot" /> : null}</span><span>Other</span></button>
+        <button className={mobileMenu === 'account' ? 'tab active tab-account' : 'tab tab-account'} onClick={() => setMobileMenu((menu) => menu === 'account' ? null : 'account')} aria-label="Account menu" aria-expanded={mobileMenu === 'account'}>{(user?.username?.trim().charAt(0) || 'U').toUpperCase()}</button>
       </nav>
     </div>
   );
