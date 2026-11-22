@@ -35,6 +35,7 @@ import {
   IconQueueAdd,
   IconSearch,
   IconSettings,
+  IconShield,
   IconSun,
 } from './Icons';
 import { LogoMark } from './Logo';
@@ -46,14 +47,22 @@ function BrandMark() {
 
 /** The side menu's links. */
 const NAV = [
-  { to: '/', label: 'Home', Icon: IconHome, end: true },
-  { to: '/videos', label: 'All videos', Icon: IconGrid, end: false },
-  { to: '/channels', label: 'Channels', Icon: IconChannels, end: false },
-  { to: '/queue', label: 'Queue', Icon: IconQueue, end: false },
-  { to: '/playlists', label: 'Playlists', Icon: IconPlaylist, end: false },
-  { to: '/downloads', label: 'Downloads', Icon: IconDownload, end: false },
-  { to: '/actors', label: 'Actors', Icon: IconUsers, end: false },
-  { to: '/tags', label: 'Tags', Icon: IconMore, end: false },
+  { to: '/', label: 'Home', Icon: IconHome, end: true, tab: null },
+  { to: '/videos', label: 'All videos', Icon: IconGrid, end: false, tab: null },
+  { to: '/channels', label: 'Channels', Icon: IconChannels, end: false, tab: null },
+  { to: '/queue', label: 'Queue', Icon: IconQueue, end: false, tab: null },
+  { to: '/playlists', label: 'Playlists', Icon: IconPlaylist, end: false, tab: null },
+  { to: '/downloads', label: 'Downloads', Icon: IconDownload, end: false, tab: null },
+  { to: '/actors', label: 'Actors', Icon: IconUsers, end: false, tab: null },
+  { to: '/tags', label: 'Tags', Icon: IconMore, end: false, tab: null },
+];
+
+/** Replaces the regular side navigation while the Settings page is open. */
+const SETTINGS_NAV = [
+  { to: '/settings?tab=media', label: 'Media', Icon: IconLibrary, end: true, tab: 'media', admin: false },
+  { to: '/settings?tab=security', label: 'Security', Icon: IconShield, end: true, tab: 'security', admin: false },
+  { to: '/settings?tab=appearance', label: 'Appearance', Icon: IconSettings, end: true, tab: 'appearance', admin: false },
+  { to: '/settings?tab=system', label: 'System', Icon: IconSettings, end: true, tab: 'system', admin: true },
 ];
 
 /**
@@ -110,6 +119,10 @@ export function AppShell({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
   const location = useLocation();
   const [params] = useSearchParams();
+  const settingsSidebar = location.pathname === '/settings';
+  const sidebarItems = settingsSidebar
+    ? SETTINGS_NAV.filter((item) => !item.admin || user?.isAdmin)
+    : NAV;
   useDeleteWatchedDownloads(location.pathname);
   const [query, setQuery] = useState('');
   const [navOpen, setNavOpen] = useState(false);
@@ -305,12 +318,17 @@ export function AppShell({ children }: { children: ReactNode }) {
             </Link>
           </div>
 
-          {NAV.map(({ to, label, Icon, end }) => (
+          {sidebarItems.map(({ to, label, Icon, end, tab }) => (
             <NavLink
               key={to}
               to={to}
               end={end}
-              className={({ isActive }) => (isActive ? 'nav-link active' : 'nav-link')}
+              className={({ isActive }) => {
+                const active = tab
+                  ? params.get('tab') === tab || (!params.get('tab') && tab === 'media')
+                  : isActive;
+                return active ? 'nav-link active' : 'nav-link';
+              }}
             >
               <Icon />
               <span>{label}</span>

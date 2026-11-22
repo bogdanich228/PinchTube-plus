@@ -12,6 +12,7 @@
  */
 
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
   api,
   type AppSettings,
@@ -75,13 +76,6 @@ const ROW_LABELS: Record<string, string> = {
 };
 
 type SettingsTab = 'media' | 'security' | 'appearance' | 'system';
-
-const SETTINGS_TABS: { id: SettingsTab; label: string; description: string }[] = [
-  { id: 'media', label: 'Media', description: 'System, library and channel rows' },
-  { id: 'security', label: 'Security', description: 'Password, two-factor sign-in and account' },
-  { id: 'appearance', label: 'Appearance', description: 'Home page, interface and playback' },
-  { id: 'system', label: 'System', description: 'Users and transcoding' },
-];
 
 // ---- small building blocks for the panels -----------------------------------
 
@@ -243,6 +237,7 @@ function ColourPicker({
 export function Settings() {
   const { settings, saveSettings, refreshSettings, user, logout, dataSaver, setDataSaver } =
     useApp();
+  const [params] = useSearchParams();
   // Library, transcoding, users and the system overview are server-wide, so
   // only administrators see them; everything else is each user's own.
   const isAdmin = Boolean(user?.isAdmin);
@@ -252,14 +247,13 @@ export function Settings() {
   const [pathCheck, setPathCheck] = useState<any>(null);
   const [message, setMessage] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
   const [saving, setSaving] = useState(false);
-  const [activeTab, setActiveTab] = useState<SettingsTab>('media');
-  const visibleTabs = isAdmin
-    ? SETTINGS_TABS
-    : SETTINGS_TABS.filter(({ id }) => id === 'security' || id === 'appearance');
-
-  useEffect(() => {
-    if (!isAdmin && (activeTab === 'media' || activeTab === 'system')) setActiveTab('appearance');
-  }, [activeTab, isAdmin]);
+  const requestedTab = params.get('tab');
+  const activeTab: SettingsTab =
+    requestedTab === 'security' || requestedTab === 'appearance' || (isAdmin && requestedTab === 'system')
+      ? requestedTab
+      : isAdmin
+        ? 'media'
+        : 'appearance';
 
   // The draft starts as (and resets to) the saved settings.
   useEffect(() => {
@@ -377,26 +371,10 @@ export function Settings() {
   const playableOptions = [autoOption, ...qualityOptions, audioOption];
 
   return (
-    <div className="settings-page" style={{ paddingBottom: dirty ? 90 : 0 }}>
+    <div style={{ maxWidth: 860, paddingBottom: dirty ? 90 : 0 }}>
       <h1 className="page-title">Settings</h1>
 
-      <div className="settings-layout">
-        <nav className="settings-tabs" aria-label="Settings sections">
-          {visibleTabs.map(({ id, label, description }) => (
-            <button
-              key={id}
-              className={activeTab === id ? 'settings-tab active' : 'settings-tab'}
-              onClick={() => setActiveTab(id)}
-              aria-current={activeTab === id ? 'page' : undefined}
-            >
-              <span>{label}</span>
-              <small>{description}</small>
-            </button>
-          ))}
-        </nav>
-
-        <div className="settings-content">
-          {message ? <div className={`notice ${message.kind}`}>{message.text}</div> : null}
+      {message ? <div className={`notice ${message.kind}`}>{message.text}</div> : null}
 
       {/* ------------------------------------------------------------ library */}
       {activeTab === 'media' && isAdmin ? (
@@ -1382,9 +1360,6 @@ export function Settings() {
           Sign out
         </button>
       </section> : null}
-
-        </div>
-      </div>
 
       {/* -------------------------------------------- unsaved-changes bar */}
       {dirty ? (
