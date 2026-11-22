@@ -54,7 +54,6 @@ const NAV = [
   { to: '/downloads', label: 'Downloads', Icon: IconDownload, end: false },
   { to: '/actors', label: 'Actors', Icon: IconUsers, end: false },
   { to: '/tags', label: 'Tags', Icon: IconMore, end: false },
-  { to: '/settings', label: 'Settings', Icon: IconSettings, end: false },
 ];
 
 /**
@@ -72,7 +71,6 @@ const TABS = [
     match: (p: string) =>
       p.startsWith('/queue') || p.startsWith('/playlist') || p.startsWith('/downloads') || p.startsWith('/actor') || p.startsWith('/tag') || p === '/library',
   },
-  { to: '/settings', label: 'Settings', Icon: IconSettings, match: (p: string) => p.startsWith('/settings') },
 ];
 
 /** How long after leaving a video to check, so its last progress save has landed. */
@@ -107,7 +105,7 @@ function useDeleteWatchedDownloads(pathname: string): void {
 }
 
 export function AppShell({ children }: { children: ReactNode }) {
-  const { theme, setTheme, logout, theater, settings, dataSaver, setDataSaver } = useApp();
+  const { theme, setTheme, logout, theater, settings, dataSaver, setDataSaver, user } = useApp();
   const { count: queueCount, queueMode, setQueueMode } = useQueue();
   const navigate = useNavigate();
   const location = useLocation();
@@ -115,6 +113,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   useDeleteWatchedDownloads(location.pathname);
   const [query, setQuery] = useState('');
   const [navOpen, setNavOpen] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
+  const profileMenu = useRef<HTMLDivElement>(null);
   /**
    * The drawer only animates once ☰ has been pressed. Switching into theater
    * layout moves the closed drawer off screen too, and that move must not
@@ -128,17 +128,29 @@ export function AppShell({ children }: { children: ReactNode }) {
   // Close the drawer on navigation, and whenever theater mode is left.
   useEffect(() => {
     setNavOpen(false);
+    setProfileOpen(false);
   }, [location.pathname]);
 
-  // Escape closes the drawer.
+  // Escape closes either open menu.
   useEffect(() => {
-    if (!navOpen) return;
+    if (!navOpen && !profileOpen) return;
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') setNavOpen(false);
+      if (event.key === 'Escape') setProfileOpen(false);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [navOpen]);
+  }, [navOpen, profileOpen]);
+
+  // A profile menu should behave like a native menu: clicking elsewhere closes it.
+  useEffect(() => {
+    if (!profileOpen) return;
+    const closeOnOutsideClick = (event: PointerEvent) => {
+      if (!profileMenu.current?.contains(event.target as Node)) setProfileOpen(false);
+    };
+    window.addEventListener('pointerdown', closeOnOutsideClick);
+    return () => window.removeEventListener('pointerdown', closeOnOutsideClick);
+  }, [profileOpen]);
 
   useEffect(() => {
     if (!theaterLayout) {
@@ -248,6 +260,32 @@ export function AppShell({ children }: { children: ReactNode }) {
         >
           {theme === 'dark' ? <IconSun /> : <IconMoon />}
         </button>
+
+        <div className="profile-menu-wrap" ref={profileMenu}>
+          <button
+            className="profile-button"
+            onClick={() => setProfileOpen((open) => !open)}
+            aria-label="Account menu"
+            aria-expanded={profileOpen}
+            aria-haspopup="menu"
+            title={user?.username ?? 'Account'}
+          >
+            {(user?.username?.trim().charAt(0) || 'U').toUpperCase()}
+          </button>
+          {profileOpen ? (
+            <div className="profile-menu" role="menu" aria-label="Account menu">
+              <div className="profile-menu-name">{user?.username ?? 'Account'}</div>
+              <Link className="profile-menu-item" to="/settings" role="menuitem">
+                <IconSettings />
+                <span>Settings</span>
+              </Link>
+              <button className="profile-menu-item" role="menuitem" onClick={() => void logout()}>
+                <IconLogout />
+                <span>Sign out</span>
+              </button>
+            </div>
+          ) : null}
+        </div>
       </header>
 
       <div className="body">
@@ -279,12 +317,6 @@ export function AppShell({ children }: { children: ReactNode }) {
               {to === '/queue' && queueCount > 0 ? <span className="badge">{queueCount}</span> : null}
             </NavLink>
           ))}
-
-          <div className="nav-section">Account</div>
-          <button className="nav-link" onClick={() => void logout()} style={{ width: '100%' }}>
-            <IconLogout />
-            <span>Sign out</span>
-          </button>
         </nav>
 
         {/* ---- the current page ---- */}

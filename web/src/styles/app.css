@@ -297,6 +297,81 @@ button {
   fill: currentColor;
 }
 
+/* account menu ------------------------------------------------------------- */
+.profile-menu-wrap {
+  position: relative;
+  margin-left: auto;
+  flex-shrink: 0;
+}
+
+.profile-button {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--accent);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 750;
+  letter-spacing: 0.01em;
+  transition: filter 0.15s, transform 0.15s;
+}
+
+.profile-button:hover,
+.profile-button:focus-visible {
+  filter: brightness(1.12);
+  transform: scale(1.04);
+}
+
+.profile-menu {
+  position: absolute;
+  top: calc(100% + 9px);
+  right: 0;
+  z-index: 70;
+  min-width: 190px;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.profile-menu-name {
+  padding: 7px 10px 9px;
+  overflow: hidden;
+  color: var(--text-faint);
+  font-size: 12px;
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.profile-menu-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 9px 10px;
+  border-radius: 8px;
+  color: var(--text-dim);
+  font-size: 14px;
+  font-weight: 600;
+  text-align: left;
+}
+
+.profile-menu-item:hover,
+.profile-menu-item:focus-visible {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.profile-menu-item svg {
+  width: 18px;
+  height: 18px;
+  fill: currentColor;
+}
+
 /* search ------------------------------------------------------------------ */
 .search {
   position: relative;
@@ -390,17 +465,6 @@ button {
   background: var(--surface-2);
   color: var(--text);
   font-weight: 650;
-}
-
-.nav-section {
-  margin-top: 16px;
-  padding: 8px 12px 4px;
-  font-size: 11px;
-  letter-spacing: 0.09em;
-  text-transform: uppercase;
-  color: var(--text-faint);
-  font-weight: 700;
-  border-top: 1px solid var(--border);
 }
 
 .main {
