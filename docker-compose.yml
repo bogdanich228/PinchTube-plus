@@ -21,8 +21,8 @@ services:
 
       # Persistent files in this project.
       # Database, accounts and application settings: ./config/ytmedia.db
-      - /root/.workflow/bd/config:/config
+      - /root/workflow/bd/config:/config
       # Editable mirrored metadata: ./data/inf
-      - /root/.workflow/bd/data:/data
+      - /root/workflow/bd/data:/data
       # Generated thumbnails and transcoding cache; safe to delete.
-      - /root/.workflow/bd/cache:/cache
+      - /root/workflow/bd/cache:/cache
