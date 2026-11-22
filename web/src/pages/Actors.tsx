@@ -5,7 +5,6 @@ import { Dialog, EmptyState, Spinner } from '../components/Common';
 import { IconPlus, IconTrash } from '../components/Icons';
 import { useApp } from '../lib/app-context';
 import { VideoBrowser } from '../components/VideoBrowser';
-import { LibrarySwitch } from '../components/LibrarySwitch';
 
 const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 
@@ -44,7 +43,6 @@ export function Actors() {
   const remove = async (actor: ActorDto) => { if (!window.confirm(`Delete ${actor.name}?`)) return; await api.del(`/api/actors/${actor.id}`); await load(); };
   if (!actors) return <Spinner center />;
   return <div className="page actors-page">
-    <LibrarySwitch current="actors" />
     <div className="section-head"><h1 className="page-title">Actors</h1>{user?.isAdmin ? <button className="btn primary" onClick={() => setEditing(null)}><IconPlus /> Add actor</button> : null}</div>
     {!actors.length ? <EmptyState title="No actors yet" message={user?.isAdmin ? 'Add an actor, then attach them from Edit metadata on a video.' : 'No actors have been added yet.'} /> : <div className="actor-grid">{actors.map((actor) => <article className="actor-card" key={actor.id}>
       <Link className="actor-card-link" to={`/actor/${actor.id}`}><img src={urls.actorImage(actor.id, actor.imageVersion)} alt="" onError={(event) => { event.currentTarget.style.opacity = '0'; }} /><div><h2>{actor.name}</h2><p>{actor.videoCount ?? 0} videos</p></div></Link>
@@ -69,7 +67,6 @@ export function Actor() {
   if (error) return <EmptyState title="Actor unavailable" message={error} />;
   if (!actor) return <Spinner center />;
   return <div>
-    <LibrarySwitch current="actors" />
     <section className="actor-hero">
       <img src={urls.actorImage(actor.id, actor.imageVersion)} alt="" onError={(event) => { event.currentTarget.style.opacity = '0'; }} />
       <div><h1>{actor.name}</h1><p>{actor.videoCount ?? 0} videos</p></div>

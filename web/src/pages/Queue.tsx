@@ -16,7 +16,6 @@ import { useApp } from '../lib/app-context';
 import { EmptyState, Select } from '../components/Common';
 import { Thumb } from '../components/VideoCard';
 import { formatCount, formatRelative } from '../lib/format';
-import { LibrarySwitch } from '../components/LibrarySwitch';
 import { QueueDownloadDialog } from '../components/QueueDownloadDialog';
 import { useDownloadTasks } from '../lib/offline';
 import { IconChevronDown, IconChevronUp, IconClose, IconDownload, IconPlay } from '../components/Icons';
@@ -56,7 +55,6 @@ export function Queue() {
 
   return (
     <div style={{ maxWidth: 900 }}>
-      <LibrarySwitch current="queue" />
       <h1 className="page-title">Play queue</h1>
 
       {/* Play all, Add videos, Clear queue, and the count */}

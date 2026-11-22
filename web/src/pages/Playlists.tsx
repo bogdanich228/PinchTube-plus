@@ -11,7 +11,6 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api, urls, type PlaylistDto } from '../lib/api';
 import { EmptyState, Spinner } from '../components/Common';
-import { LibrarySwitch } from '../components/LibrarySwitch';
 import { formatCount, formatDuration } from '../lib/format';
 import { IconPlaylist, IconPlus } from '../components/Icons';
 
@@ -72,7 +71,6 @@ export function Playlists() {
 
   return (
     <div>
-      <LibrarySwitch current="playlists" />
       <h1 className="page-title">Playlists</h1>
 
       {/* "New playlist" button, or its name form */}

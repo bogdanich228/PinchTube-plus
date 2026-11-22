@@ -34,7 +34,6 @@ import {
   type OfflineVideo,
 } from '../lib/offline';
 import { ChannelCard, Dialog, EmptyState, Select, Spinner } from '../components/Common';
-import { LibrarySwitch } from '../components/LibrarySwitch';
 import { DownloadedBadge } from '../components/VideoCard';
 import { IconClose, IconTrash } from '../components/Icons';
 
@@ -98,7 +97,6 @@ export function Downloads() {
 
   return (
     <div style={{ maxWidth: byChannel ? undefined : 900 }}>
-      <LibrarySwitch current="downloads" />
       <h1 className="page-title">Downloads</h1>
       <p className="muted" style={{ margin: '-6px 0 14px', fontSize: 13 }}>
         All videos are saved to the browser cache and will play automatically from the cache. Be aware that
@@ -149,8 +147,6 @@ export function DownloadsChannel() {
 
   return (
     <div style={{ maxWidth: 900 }}>
-      <LibrarySwitch current="downloads" />
-
       {/* Avatar, name and what is downloaded from the channel */}
       <div className="channel-hero">
         <div className="channel-hero-body">

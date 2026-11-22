@@ -35,7 +35,6 @@ import { Playlist } from './pages/Playlist';
 import { Downloads, DownloadsChannel } from './pages/Downloads';
 import { Actor, Actors } from './pages/Actors';
 import { Tag, Tags } from './pages/Tags';
-import { lastLibraryPage } from './components/LibrarySwitch';
 import { QueueProvider } from './lib/queue-context';
 import { applyColours, readCachedColours } from './lib/accent';
 
@@ -77,7 +76,7 @@ function Router() {
         <Route path="/actor/:id" element={<Actor />} />
         <Route path="/tags" element={<Tags />} />
         <Route path="/tag/:id" element={<Tag />} />
-        <Route path="/library" element={<Navigate to={lastLibraryPage()} replace />} />
+        <Route path="/library" element={<Navigate to="/queue" replace />} />
         <Route path="/settings" element={<Settings />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
