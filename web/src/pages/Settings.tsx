@@ -1,19 +1,8 @@
 /*
  * Settings.tsx — the Settings page (/settings).
  *
- * One long page of panels. Administrators see everything; other users only
- * their personal sections:
- *   Library       media folder, scanning and the folder watcher      (admin)
- *   Home page     which home rows show, in what order, and per-channel rows
- *   Playback      default qualities, autoplay, SponsorBlock, gestures, subtitles...
- *   Transcoding   hardware encoding, quality preset, cache            (admin)
- *   Interface     theme, colours, card size, layout, browsing defaults,
- *                 how downloads are listed and when they are deleted
- *   Password      change your own password
- *   Two-factor    sign-in codes from an app (components/TwoFactorPanel.tsx)
- *   Users         accounts and their access    (admin; components/UsersPanel.tsx)
- *   System        library numbers, size charts, version                (admin)
- *   Account       who is signed in, and sign out
+ * Panels are grouped into Media, Security, Appearance and System tabs.
+ * Administrators see server-wide panels; other users see their personal ones.
  *
  * Changes are made to a draft copy and only sent when "Save changes" is
  * pressed (a bar appears along the bottom while there are unsaved changes);
@@ -84,6 +73,15 @@ const ROW_LABELS: Record<string, string> = {
   random: 'Rediscover',
   channels: 'Per-channel rows',
 };
+
+type SettingsTab = 'media' | 'security' | 'appearance' | 'system';
+
+const SETTINGS_TABS: { id: SettingsTab; label: string; description: string }[] = [
+  { id: 'media', label: 'Media', description: 'System, library and channel rows' },
+  { id: 'security', label: 'Security', description: 'Password, two-factor sign-in and account' },
+  { id: 'appearance', label: 'Appearance', description: 'Home page, interface and playback' },
+  { id: 'system', label: 'System', description: 'Users and transcoding' },
+];
 
 // ---- small building blocks for the panels -----------------------------------
 
@@ -254,6 +252,14 @@ export function Settings() {
   const [pathCheck, setPathCheck] = useState<any>(null);
   const [message, setMessage] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
   const [saving, setSaving] = useState(false);
+  const [activeTab, setActiveTab] = useState<SettingsTab>('media');
+  const visibleTabs = isAdmin
+    ? SETTINGS_TABS
+    : SETTINGS_TABS.filter(({ id }) => id === 'security' || id === 'appearance');
+
+  useEffect(() => {
+    if (!isAdmin && (activeTab === 'media' || activeTab === 'system')) setActiveTab('appearance');
+  }, [activeTab, isAdmin]);
 
   // The draft starts as (and resets to) the saved settings.
   useEffect(() => {
@@ -371,13 +377,29 @@ export function Settings() {
   const playableOptions = [autoOption, ...qualityOptions, audioOption];
 
   return (
-    <div style={{ maxWidth: 860, paddingBottom: dirty ? 90 : 0 }}>
+    <div className="settings-page" style={{ paddingBottom: dirty ? 90 : 0 }}>
       <h1 className="page-title">Settings</h1>
 
-      {message ? <div className={`notice ${message.kind}`}>{message.text}</div> : null}
+      <div className="settings-layout">
+        <nav className="settings-tabs" aria-label="Settings sections">
+          {visibleTabs.map(({ id, label, description }) => (
+            <button
+              key={id}
+              className={activeTab === id ? 'settings-tab active' : 'settings-tab'}
+              onClick={() => setActiveTab(id)}
+              aria-current={activeTab === id ? 'page' : undefined}
+            >
+              <span>{label}</span>
+              <small>{description}</small>
+            </button>
+          ))}
+        </nav>
+
+        <div className="settings-content">
+          {message ? <div className={`notice ${message.kind}`}>{message.text}</div> : null}
 
       {/* ------------------------------------------------------------ library */}
-      {isAdmin ? (
+      {activeTab === 'media' && isAdmin ? (
       <section className="panel">
         <h2>Library</h2>
         <p className="panel-sub">Where your downloads live, and how often to look for new files.</p>
@@ -491,7 +513,7 @@ export function Settings() {
       ) : null}
 
       {/* --------------------------------------------------------- home rows */}
-      <section className="panel">
+      {activeTab === 'appearance' ? <section className="panel">
         <h2>Home page</h2>
         <p className="panel-sub">Choose which rows appear, what they are called, and in what order.</p>
 
@@ -576,9 +598,9 @@ export function Settings() {
             </div>
           )}
         />
-      </section>
+      </section> : null}
 
-      <section className="panel">
+      {activeTab === 'media' ? <section className="panel">
         <h2>Channel rows</h2>
         <p className="panel-sub">
           Enable or disable specific channels. Pinned channels override the default channel row order.
@@ -609,10 +631,10 @@ export function Settings() {
             })
           }
         />
-      </section>
+      </section> : null}
 
       {/* ---------------------------------------------------------- playback */}
-      <section className="panel">
+      {activeTab === 'appearance' ? <section className="panel">
         <h2>Playback</h2>
         <p className="panel-sub">
           Defaults for the quality menu. Anything other than “Original” is transcoded on the fly.
@@ -904,10 +926,10 @@ export function Settings() {
             }
           />
         </Row>
-      </section>
+      </section> : null}
 
       {/* ------------------------------------------------------- transcoding */}
-      {isAdmin ? (
+      {activeTab === 'system' && isAdmin ? (
       <section className="panel">
         <h2>Transcoding</h2>
         <p className="panel-sub">{system?.transcode.status ?? 'Checking ffmpeg…'}</p>
@@ -1083,7 +1105,7 @@ export function Settings() {
       ) : null}
 
       {/* --------------------------------------------------------- interface */}
-      <section className="panel">
+      {activeTab === 'appearance' ? <section className="panel">
         <h2>Interface</h2>
         <p className="panel-sub">How lists look and behave across the app.</p>
 
@@ -1287,17 +1309,17 @@ export function Settings() {
             }
           />
         </Row>
-      </section>
+      </section> : null}
 
       {/* ------------------------------------- password, two-factor, users */}
-      <PasswordPanel />
+      {activeTab === 'security' ? <PasswordPanel /> : null}
 
-      <TwoFactorPanel />
+      {activeTab === 'security' ? <TwoFactorPanel /> : null}
 
-      {isAdmin ? <UsersPanel /> : null}
+      {activeTab === 'system' && isAdmin ? <UsersPanel /> : null}
 
       {/* ------------------------------------------------------------ system */}
-      {isAdmin ? (
+      {activeTab === 'media' && isAdmin ? (
       <section className="panel">
         <h2>System</h2>
         <p className="panel-sub">
@@ -1350,7 +1372,7 @@ export function Settings() {
       ) : null}
 
       {/* ----------------------------------------------------------- account */}
-      <section className="panel">
+      {activeTab === 'security' ? <section className="panel">
         <h2>Account</h2>
         <p className="panel-sub">
           Signed in as <strong>{user?.username}</strong>
@@ -1359,7 +1381,10 @@ export function Settings() {
         <button className="btn" onClick={() => void logout()}>
           Sign out
         </button>
-      </section>
+      </section> : null}
+
+        </div>
+      </div>
 
       {/* -------------------------------------------- unsaved-changes bar */}
       {dirty ? (
