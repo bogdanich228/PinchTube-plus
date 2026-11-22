@@ -109,7 +109,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [query, setQuery] = useState('');
   const [navOpen, setNavOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
-  const [mobileMenu, setMobileMenu] = useState<'videos' | 'library' | 'other' | 'account' | null>(null);
+  const [mobileAccountOpen, setMobileAccountOpen] = useState(false);
   const profileMenu = useRef<HTMLDivElement>(null);
   /**
    * The drawer only animates once ☰ has been pressed. Switching into theater
@@ -120,25 +120,31 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   // Theater only reshapes the layout on a watch page — elsewhere the nav stays put.
   const theaterLayout = theater && location.pathname.startsWith('/watch/');
+  const mobileSection =
+    location.pathname.startsWith('/videos') || location.pathname.startsWith('/channel') || location.pathname.startsWith('/playlist')
+      ? 'videos'
+      : location.pathname.startsWith('/tag') || location.pathname.startsWith('/actor')
+        ? 'library'
+        : null;
 
   // Close the drawer on navigation, and whenever theater mode is left.
   useEffect(() => {
     setNavOpen(false);
     setProfileOpen(false);
-    setMobileMenu(null);
+    setMobileAccountOpen(false);
   }, [location.pathname]);
 
   // Escape closes either open menu.
   useEffect(() => {
-    if (!navOpen && !profileOpen && !mobileMenu) return;
+    if (!navOpen && !profileOpen && !mobileAccountOpen) return;
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') setNavOpen(false);
       if (event.key === 'Escape') setProfileOpen(false);
-      if (event.key === 'Escape') setMobileMenu(null);
+      if (event.key === 'Escape') setMobileAccountOpen(false);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [navOpen, profileOpen, mobileMenu]);
+  }, [navOpen, profileOpen, mobileAccountOpen]);
 
   // A profile menu should behave like a native menu: clicking elsewhere closes it.
   useEffect(() => {
@@ -290,6 +296,23 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       </header>
 
+      {mobileSection ? (
+        <nav className="mobile-section-tabs" aria-label="Section navigation">
+          {mobileSection === 'videos' ? (
+            <>
+              <Link to="/videos" className={location.pathname.startsWith('/videos') ? 'active' : ''}>All videos</Link>
+              <Link to="/channels" className={location.pathname.startsWith('/channel') ? 'active' : ''}>Channels</Link>
+              <Link to="/playlists" className={location.pathname.startsWith('/playlist') ? 'active' : ''}>Playlists</Link>
+            </>
+          ) : (
+            <>
+              <Link to="/tags" className={location.pathname.startsWith('/tag') ? 'active' : ''}>Tags</Link>
+              <Link to="/actors" className={location.pathname.startsWith('/actor') ? 'active' : ''}>Actors</Link>
+            </>
+          )}
+        </nav>
+      ) : null}
+
       <div className="body">
         {theaterLayout ? (
           <div className={navOpen ? 'nav-scrim open' : 'nav-scrim'} onClick={() => setNavOpen(false)} />
@@ -330,42 +353,22 @@ export function AppShell({ children }: { children: ReactNode }) {
         <main className="main">{children}</main>
       </div>
 
-      {mobileMenu ? (
+      {mobileAccountOpen ? (
         <div className="mobile-nav-menu" role="menu">
-          {mobileMenu === 'videos' ? (
-            <>
-              <Link to="/videos" className="mobile-nav-item" role="menuitem"><IconGrid />All videos</Link>
-              <Link to="/channels" className="mobile-nav-item" role="menuitem"><IconChannels />Channels</Link>
-              <Link to="/playlists" className="mobile-nav-item" role="menuitem"><IconPlaylist />Playlists</Link>
-            </>
-          ) : null}
-          {mobileMenu === 'library' ? (
-            <>
-              <Link to="/tags" className="mobile-nav-item" role="menuitem"><IconMore />Tags</Link>
-              <Link to="/actors" className="mobile-nav-item" role="menuitem"><IconUsers />Actors</Link>
-            </>
-          ) : null}
-          {mobileMenu === 'other' ? (
-            <Link to="/queue" className="mobile-nav-item" role="menuitem"><IconQueue />Queue</Link>
-          ) : null}
-          {mobileMenu === 'account' ? (
-            <>
-              <div className="mobile-nav-account">{user?.username ?? 'Account'}</div>
-              <Link to="/settings" className="mobile-nav-item" role="menuitem"><IconSettings />Settings</Link>
-              <Link to="/downloads" className="mobile-nav-item" role="menuitem"><IconDownload />Downloads</Link>
-              <button className="mobile-nav-item" role="menuitem" onClick={() => void logout()}><IconLogout />Sign out</button>
-            </>
-          ) : null}
+          <div className="mobile-nav-account">{user?.username ?? 'Account'}</div>
+          <Link to="/settings" className="mobile-nav-item" role="menuitem"><IconSettings />Settings</Link>
+          <Link to="/downloads" className="mobile-nav-item" role="menuitem"><IconDownload />Downloads</Link>
+          <button className="mobile-nav-item" role="menuitem" onClick={() => void logout()}><IconLogout />Sign out</button>
         </div>
       ) : null}
 
       {/* ---- phone tab bar ---- */}
       <nav className="tabbar">
         <Link to="/" className={location.pathname === '/' ? 'tab active' : 'tab'}><IconHome /><span>Home</span></Link>
-        <button className={location.pathname.startsWith('/videos') || location.pathname.startsWith('/channel') || location.pathname.startsWith('/playlist') ? 'tab active' : 'tab'} onClick={() => setMobileMenu((menu) => menu === 'videos' ? null : 'videos')} aria-expanded={mobileMenu === 'videos'}><IconGrid /><span>Videos</span></button>
-        <button className={location.pathname.startsWith('/tag') || location.pathname.startsWith('/actor') ? 'tab active' : 'tab'} onClick={() => setMobileMenu((menu) => menu === 'library' ? null : 'library')} aria-expanded={mobileMenu === 'library'}><IconLibrary /><span>Library</span></button>
-        <button className={location.pathname.startsWith('/queue') ? 'tab active' : 'tab'} onClick={() => setMobileMenu((menu) => menu === 'other' ? null : 'other')} aria-expanded={mobileMenu === 'other'}><span className="tab-icon"><IconQueue />{queueCount > 0 ? <span className="dot" /> : null}</span><span>Other</span></button>
-        <button className={mobileMenu === 'account' ? 'tab active tab-account' : 'tab tab-account'} onClick={() => setMobileMenu((menu) => menu === 'account' ? null : 'account')} aria-label="Account menu" aria-expanded={mobileMenu === 'account'}>{(user?.username?.trim().charAt(0) || 'U').toUpperCase()}</button>
+        <Link to="/videos" className={mobileSection === 'videos' ? 'tab active' : 'tab'}><IconGrid /><span>Videos</span></Link>
+        <Link to="/tags" className={mobileSection === 'library' ? 'tab active' : 'tab'}><IconLibrary /><span>Library</span></Link>
+        <Link to="/queue" className={location.pathname.startsWith('/queue') ? 'tab active' : 'tab'}><span className="tab-icon"><IconQueue />{queueCount > 0 ? <span className="dot" /> : null}</span><span>Other</span></Link>
+        <button className={mobileAccountOpen ? 'tab active tab-account' : 'tab tab-account'} onClick={() => setMobileAccountOpen((open) => !open)} aria-label="Account menu" aria-expanded={mobileAccountOpen}>{(user?.username?.trim().charAt(0) || 'U').toUpperCase()}</button>
       </nav>
     </div>
   );
