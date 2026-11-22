@@ -153,8 +153,8 @@ PinchTube keeps its own editable metadata in `/data/inf` (the `./data` bind moun
 supplied compose file).  Its folder structure mirrors `/media`: for example,
 `/media/2012/video.mp4` uses `/data/inf/2012/video.nfo`.  On first scan an `.nfo` beside the
 video is copied unchanged; after that the copy is authoritative and can be edited from the
-video page by an administrator.  A later downloader update never overwrites it.  During a
-scan PinchTube deletes a mirrored `.nfo` if its matching video no longer exists.
+video page by an administrator.  A later downloader update never overwrites it.  The metadata
+is retained even if its matching video is no longer present.
 
 ### Running as a normal user
 

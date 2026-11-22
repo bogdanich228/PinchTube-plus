@@ -138,28 +138,6 @@ async function ensureInfoNfo(target: string, source: string | undefined, fallbac
   return readVideoNfo(target);
 }
 
-/** Removes metadata whose matching media file no longer exists. */
-async function removeOrphanInfoNfos(root: string): Promise<void> {
-  const walk = async (dir: string): Promise<void> => {
-    let entries: fs.Dirent[];
-    try { entries = await fsp.readdir(dir, { withFileTypes: true }); } catch { return; }
-    for (const entry of entries) {
-      const item = path.join(dir, entry.name);
-      if (entry.isDirectory()) await walk(item);
-      else if (entry.isFile() && path.extname(entry.name).toLowerCase() === '.nfo') {
-        const relative = path.relative(paths.info, item);
-        const parsed = path.parse(relative);
-        const mediaDir = path.join(root, parsed.dir);
-        const found = await Promise.all([...VIDEO_EXT].map(async (ext) => {
-          try { return (await fsp.stat(path.join(mediaDir, parsed.name + ext))).isFile(); } catch { return false; }
-        }));
-        if (!found.some(Boolean)) await fsp.unlink(item).catch(() => {});
-      }
-    }
-  };
-  await walk(paths.info);
-}
-
 /**
  * Only used when a video has no .nfo to take a title from. Some downloaders fall back
  * to a Kodi-style "s2026e052398 - " prefix in that case, which is noise here.
@@ -363,9 +341,6 @@ export async function runScan(options: { full?: boolean } = {}): Promise<ScanSta
     scanState.videosRemoved = removed.changes;
     db.prepare('DELETE FROM channels WHERE last_seen < ?').run(startedAt);
     db.prepare('DELETE FROM scan_dirs WHERE last_seen < ?').run(startedAt);
-    scanState.phase = 'removing orphaned metadata';
-    await removeOrphanInfoNfos(root);
-
     if (full) markScanLogicVersion();
 
     scanState.phase = 'idle';
