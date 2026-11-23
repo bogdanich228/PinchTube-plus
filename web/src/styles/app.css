@@ -622,9 +622,6 @@ button {
   .sidebar {
     display: block;
   }
-  .burger {
-    display: grid;
-  }
   .app.sidebar-compact .sidebar {
     width: 72px;
     padding-left: 10px;
@@ -681,6 +678,10 @@ button {
 }
 
 @media (min-width: 900px) {
+  .burger {
+    display: grid;
+  }
+
   .app.theater .burger {
     display: grid;
   }
