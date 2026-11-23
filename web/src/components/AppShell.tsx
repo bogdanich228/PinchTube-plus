@@ -110,7 +110,6 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [navOpen, setNavOpen] = useState(false);
   const [sidebarCompact, setSidebarCompact] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
-  const [mobileAccountOpen, setMobileAccountOpen] = useState(false);
   const profileMenu = useRef<HTMLDivElement>(null);
   /**
    * The drawer only animates once ☰ has been pressed. Switching into theater
@@ -132,20 +131,18 @@ export function AppShell({ children }: { children: ReactNode }) {
   useEffect(() => {
     setNavOpen(false);
     setProfileOpen(false);
-    setMobileAccountOpen(false);
   }, [location.pathname]);
 
   // Escape closes either open menu.
   useEffect(() => {
-    if (!navOpen && !profileOpen && !mobileAccountOpen) return;
+    if (!navOpen && !profileOpen) return;
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') setNavOpen(false);
       if (event.key === 'Escape') setProfileOpen(false);
-      if (event.key === 'Escape') setMobileAccountOpen(false);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [navOpen, profileOpen, mobileAccountOpen]);
+  }, [navOpen, profileOpen]);
 
   // A profile menu should behave like a native menu: clicking elsewhere closes it.
   useEffect(() => {
@@ -362,22 +359,13 @@ export function AppShell({ children }: { children: ReactNode }) {
         <main className="main">{children}</main>
       </div>
 
-      {mobileAccountOpen ? (
-        <div className="mobile-nav-menu" role="menu">
-          <div className="mobile-nav-account">{user?.username ?? 'Account'}</div>
-          <Link to="/settings" className="mobile-nav-item" role="menuitem"><IconSettings />Settings</Link>
-          <Link to="/downloads" className="mobile-nav-item" role="menuitem"><IconDownload />Downloads</Link>
-          <button className="mobile-nav-item" role="menuitem" onClick={() => void logout()}><IconLogout />Sign out</button>
-        </div>
-      ) : null}
-
       {/* ---- phone tab bar ---- */}
       <nav className="tabbar">
         <Link to="/" className={location.pathname === '/' ? 'tab active' : 'tab'}><IconHome /><span>Home</span></Link>
         <Link to="/videos" className={mobileSection === 'videos' ? 'tab active' : 'tab'}><IconGrid /><span>Videos</span></Link>
         <Link to="/tags" className={mobileSection === 'library' ? 'tab active' : 'tab'}><IconLibrary /><span>Library</span></Link>
         <Link to="/queue" className={location.pathname.startsWith('/queue') ? 'tab active' : 'tab'}><span className="tab-icon"><IconQueue />{queueCount > 0 ? <span className="dot" /> : null}</span><span>Other</span></Link>
-        <button className={mobileAccountOpen ? 'tab active tab-account' : 'tab tab-account'} onClick={() => setMobileAccountOpen((open) => !open)} aria-label="Account menu" aria-expanded={mobileAccountOpen}>{(user?.username?.trim().charAt(0) || 'U').toUpperCase()}</button>
+        <Link to="/account" className={location.pathname === '/account' ? 'tab active tab-account' : 'tab tab-account'} aria-label="Account">{(user?.username?.trim().charAt(0) || 'U').toUpperCase()}</Link>
       </nav>
     </div>
   );

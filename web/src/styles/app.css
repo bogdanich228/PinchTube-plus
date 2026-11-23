@@ -533,56 +533,75 @@ button {
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 28%, transparent);
 }
 
-.mobile-nav-menu {
-  position: fixed;
-  right: 10px;
-  bottom: calc(var(--tabbar-h) + var(--safe-b) + 8px);
-  z-index: 50;
-  min-width: 180px;
-  padding: 6px;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  background: var(--surface);
-  box-shadow: var(--shadow);
-}
-
-.mobile-nav-item {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  gap: 11px;
-  padding: 10px;
-  border-radius: 8px;
-  color: var(--text-dim);
-  font-size: 14px;
-  font-weight: 600;
-  text-align: left;
-}
-
-.mobile-nav-item:hover,
-.mobile-nav-item:focus-visible {
-  background: var(--surface-2);
-  color: var(--text);
-}
-
-.mobile-nav-item svg {
-  width: 18px;
-  height: 18px;
-  fill: currentColor;
-}
-
-.mobile-nav-account {
-  padding: 7px 10px 9px;
-  overflow: hidden;
-  color: var(--text-faint);
-  font-size: 12px;
-  font-weight: 650;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .mobile-section-tabs {
   display: none;
+}
+
+/* account ------------------------------------------------------------------ */
+.account-page {
+  max-width: 560px;
+}
+
+.account-summary {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 8px 0 22px;
+}
+
+.account-avatar {
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  background: var(--accent);
+  color: #fff;
+  font-size: 25px;
+  font-weight: 750;
+}
+
+.account-summary h1 {
+  margin: 0;
+  font-size: 21px;
+}
+
+.account-summary p {
+  margin: 3px 0 0;
+  color: var(--text-dim);
+  font-size: 13px;
+}
+
+.account-links {
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.account-links a {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--border);
+  font-weight: 650;
+}
+
+.account-links a:last-child {
+  border-bottom: 0;
+}
+
+.account-links a:hover {
+  background: var(--surface-2);
+}
+
+.account-links svg {
+  width: 21px;
+  height: 21px;
+  fill: currentColor;
+  color: var(--text-dim);
 }
 
 @media (max-width: 899px) {
@@ -643,9 +662,6 @@ button {
     right: 4px;
   }
   .tabbar {
-    display: none;
-  }
-  .mobile-nav-menu {
     display: none;
   }
   .main {
