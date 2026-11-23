@@ -551,6 +551,20 @@ export function Watch() {
           ) : null}
         </div>
 
+        {data.producers.length ? (
+          <section className="video-producers" aria-label="Producers">
+            <h2>Producers</h2>
+            <div className="producer-row">
+              {data.producers.map((producer) => (
+                <Link className="producer-chip" key={producer.id} to={`/videos?producer=${producer.id}`}>
+                  <span>{producer.name.charAt(0).toUpperCase()}</span>
+                  <strong>{producer.name}</strong>
+                </Link>
+              ))}
+            </div>
+          </section>
+        ) : null}
+
         {data.actors.length ? (
           <section className="video-actors" aria-label="Actors">
             <h2>Actors</h2>
@@ -600,8 +614,9 @@ export function Watch() {
         <VideoMetadataDialog
           video={video}
           actors={data.actors}
+          producers={data.producers}
           tags={data.tags}
-          onChanged={(updated, actors, tags) => setData((current) => current ? { ...current, video: updated, actors, tags } : current)}
+          onChanged={(updated, actors, producers, tags) => setData((current) => current ? { ...current, video: updated, actors, producers, tags } : current)}
           onClose={() => setMetadataOpen(false)}
         />
       ) : null}

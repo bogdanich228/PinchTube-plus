@@ -34,7 +34,7 @@ db.pragma('foreign_keys = ON');
  * existing database, e.g. `if (current < 7) { ...ALTER TABLE... }`, and raise
  * this number.
  */
-const SCHEMA_VERSION = 9;
+const SCHEMA_VERSION = 10;
 
 /**
  * An administrator's changes to a channel (lib/channel-edits.ts). Not tied to
@@ -65,6 +65,21 @@ const ACTORS_TABLE = `
       PRIMARY KEY (video_id, actor_id)
     );
     CREATE INDEX IF NOT EXISTS idx_video_actors_video ON video_actors(video_id, position);
+`;
+
+const PRODUCERS_TABLE = `
+    CREATE TABLE IF NOT EXISTS producers (
+      id         TEXT PRIMARY KEY,
+      name       TEXT NOT NULL UNIQUE COLLATE NOCASE,
+      created_at INTEGER NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS video_producers (
+      video_id    TEXT NOT NULL REFERENCES videos(id) ON DELETE CASCADE,
+      producer_id TEXT NOT NULL REFERENCES producers(id) ON DELETE CASCADE,
+      position    INTEGER NOT NULL DEFAULT 0,
+      PRIMARY KEY (video_id, producer_id)
+    );
+    CREATE INDEX IF NOT EXISTS idx_video_producers_video ON video_producers(video_id, position);
 `;
 
 const TAGS_TABLE = `
@@ -231,6 +246,7 @@ const SCHEMA = `
 
 ${CHANNEL_EDITS_TABLE}
 ${ACTORS_TABLE}
+${PRODUCERS_TABLE}
 ${TAGS_TABLE}
 
     CREATE INDEX IF NOT EXISTS idx_progress_user_updated ON progress(user_id, updated_at DESC);
@@ -257,6 +273,7 @@ export function migrate(): void {
       db.exec('ALTER TABLE progress ADD COLUMN watched_at INTEGER');
       db.exec(CHANNEL_EDITS_TABLE);
       db.exec(ACTORS_TABLE);
+      db.exec(PRODUCERS_TABLE);
       db.exec(TAGS_TABLE);
       db.pragma(`user_version = ${SCHEMA_VERSION}`);
     })();
@@ -266,6 +283,7 @@ export function migrate(): void {
   if (current === 7) {
     db.transaction(() => {
       db.exec(ACTORS_TABLE);
+      db.exec(PRODUCERS_TABLE);
       db.exec(TAGS_TABLE);
       db.pragma(`user_version = ${SCHEMA_VERSION}`);
     })();
@@ -274,7 +292,16 @@ export function migrate(): void {
 
   if (current === 8) {
     db.transaction(() => {
+      db.exec(PRODUCERS_TABLE);
       db.exec(TAGS_TABLE);
+      db.pragma(`user_version = ${SCHEMA_VERSION}`);
+    })();
+    return;
+  }
+
+  if (current === 9) {
+    db.transaction(() => {
+      db.exec(PRODUCERS_TABLE);
       db.pragma(`user_version = ${SCHEMA_VERSION}`);
     })();
     return;

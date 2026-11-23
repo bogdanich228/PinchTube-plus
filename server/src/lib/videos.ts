@@ -224,6 +224,15 @@ export function actorsForVideo(videoId: string): ActorDto[] {
   `).all(videoId) as ActorDto[];
 }
 
+export interface ProducerDto { id: string; name: string; videoCount?: number; }
+
+export function producersForVideo(videoId: string): ProducerDto[] {
+  return db.prepare(`
+    SELECT p.id, p.name FROM video_producers vp JOIN producers p ON p.id = vp.producer_id
+     WHERE vp.video_id = ? ORDER BY vp.position, p.name COLLATE NOCASE
+  `).all(videoId) as ProducerDto[];
+}
+
 export interface TagDto { id: string; name: string; videoCount?: number; }
 
 export function tagsForVideo(videoId: string): TagDto[] {
@@ -315,6 +324,7 @@ function orderBy(sort: SortKey): string {
 export interface QueryOptions {
   channelId?: string;
   actorId?: string;
+  producerId?: string;
   tagId?: string;
   search?: string;
   sort?: SortKey;
@@ -335,6 +345,10 @@ export function queryVideos(viewer: Viewer, options: QueryOptions): { items: Vid
   if (options.actorId) {
     where.push('v.id IN (SELECT video_id FROM video_actors WHERE actor_id = @actorId)');
     params.actorId = options.actorId;
+  }
+  if (options.producerId) {
+    where.push('v.id IN (SELECT video_id FROM video_producers WHERE producer_id = @producerId)');
+    params.producerId = options.producerId;
   }
   if (options.tagId) {
     where.push('v.id IN (SELECT video_id FROM video_tags WHERE tag_id = @tagId)');

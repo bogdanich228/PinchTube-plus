@@ -11,10 +11,12 @@ import { VideoBrowser } from '../components/VideoBrowser';
 
 /** Every video in the library the user may see. */
 export function Videos() {
+  const [params] = useSearchParams();
+  const producerId = params.get('producer') ?? undefined;
   return (
     <div>
       <h1 className="page-title">All videos</h1>
-      <VideoBrowser emptyMessage="Nothing matched these filters." />
+      <VideoBrowser producerId={producerId} emptyMessage="Nothing matched these filters." />
     </div>
   );
 }

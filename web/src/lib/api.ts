@@ -151,6 +151,7 @@ export interface ActorDto {
   imageVersion: number;
   videoCount?: number;
 }
+export interface ProducerDto { id: string; name: string; videoCount?: number; }
 export interface TagDto { id: string; name: string; videoCount?: number; }
 
 /** A chapter or SponsorBlock segment, in seconds. */
@@ -238,6 +239,7 @@ export interface WatchPayload {
   };
   upNext: VideoDto[];
   actors: ActorDto[];
+  producers: ProducerDto[];
   tags: TagDto[];
 }
 

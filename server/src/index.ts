@@ -33,6 +33,7 @@ import { registerQueueRoutes } from './routes/queue.js';
 import { registerDownloadRoutes } from './routes/downloads.js';
 import { registerChannelRoutes } from './routes/channels.js';
 import { registerActorRoutes } from './routes/actors.js';
+import { registerProducerRoutes } from './routes/producers.js';
 import { registerTagRoutes } from './routes/tags.js';
 import { applyLibrarySettings, setLibraryLogger, shutdownLibrary, triggerScan } from './library/manager.js';
 import { needsFullRescan } from './library/scanner.js';
@@ -165,6 +166,7 @@ async function main(): Promise<void> {
   registerDownloadRoutes(app);
   registerChannelRoutes(app);
   registerActorRoutes(app);
+  registerProducerRoutes(app);
   registerTagRoutes(app);
 
   // ---- the web app ---------------------------------------------------------

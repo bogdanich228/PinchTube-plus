@@ -52,6 +52,7 @@ const NAV = [
   { to: '/channels', label: 'Channels', Icon: IconChannels, end: false, tab: null },
   { to: '/queue', label: 'Queue', Icon: IconQueue, end: false, tab: null },
   { to: '/playlists', label: 'Playlists', Icon: IconPlaylist, end: false, tab: null },
+  { to: '/producers', label: 'Producers', Icon: IconUsers, end: false, tab: null },
   { to: '/actors', label: 'Actors', Icon: IconUsers, end: false, tab: null },
   { to: '/tags', label: 'Tags', Icon: IconMore, end: false, tab: null },
 ];
@@ -123,9 +124,9 @@ export function AppShell({ children }: { children: ReactNode }) {
   const mobileSection =
     location.pathname.startsWith('/videos') || location.pathname.startsWith('/channel') || location.pathname.startsWith('/playlist')
       ? 'videos'
-      : location.pathname.startsWith('/tag') || location.pathname.startsWith('/actor')
+      : location.pathname.startsWith('/producer') || location.pathname.startsWith('/actor')
         ? 'library'
-        : null;
+        : location.pathname.startsWith('/queue') || location.pathname.startsWith('/tag') ? 'other' : null;
 
   // Close the drawer on navigation, and whenever theater mode is left.
   useEffect(() => {
@@ -309,11 +310,15 @@ export function AppShell({ children }: { children: ReactNode }) {
               <Link to="/channels" className={location.pathname.startsWith('/channel') ? 'active' : ''}>Channels</Link>
               <Link to="/playlists" className={location.pathname.startsWith('/playlist') ? 'active' : ''}>Playlists</Link>
             </>
-          ) : (
+          ) : mobileSection === 'library' ? (
             <>
-              <Link to="/tags" className={location.pathname.startsWith('/tag') ? 'active' : ''}>Tags</Link>
+              <Link to="/producers" className={location.pathname.startsWith('/producer') ? 'active' : ''}>Producers</Link>
               <Link to="/actors" className={location.pathname.startsWith('/actor') ? 'active' : ''}>Actors</Link>
             </>
+          ) : <>
+            <Link to="/queue" className={location.pathname.startsWith('/queue') ? 'active' : ''}>Queue</Link>
+            <Link to="/tags" className={location.pathname.startsWith('/tag') ? 'active' : ''}>Tags</Link>
+          </>
           )}
         </nav>
       ) : null}
@@ -363,8 +368,8 @@ export function AppShell({ children }: { children: ReactNode }) {
       <nav className="tabbar">
         <Link to="/" className={location.pathname === '/' ? 'tab active' : 'tab'}><IconHome /><span>Home</span></Link>
         <Link to="/videos" className={mobileSection === 'videos' ? 'tab active' : 'tab'}><IconGrid /><span>Videos</span></Link>
-        <Link to="/tags" className={mobileSection === 'library' ? 'tab active' : 'tab'}><IconLibrary /><span>Library</span></Link>
-        <Link to="/queue" className={location.pathname.startsWith('/queue') ? 'tab active' : 'tab'}><span className="tab-icon"><IconQueue />{queueCount > 0 ? <span className="dot" /> : null}</span><span>Other</span></Link>
+        <Link to="/producers" className={mobileSection === 'library' ? 'tab active' : 'tab'}><IconLibrary /><span>Library</span></Link>
+        <Link to="/queue" className={mobileSection === 'other' ? 'tab active' : 'tab'}><span className="tab-icon"><IconQueue />{queueCount > 0 ? <span className="dot" /> : null}</span><span>Other</span></Link>
         <Link to="/account" className={location.pathname === '/account' ? 'tab active tab-account' : 'tab tab-account'} aria-label="Account">{(user?.username?.trim().charAt(0) || 'U').toUpperCase()}</Link>
       </nav>
     </div>

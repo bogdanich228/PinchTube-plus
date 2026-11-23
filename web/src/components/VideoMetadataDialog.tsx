@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'react';
-import { api, type ActorDto, type TagDto, type VideoDto } from '../lib/api';
+import { api, type ActorDto, type ProducerDto, type TagDto, type VideoDto } from '../lib/api';
 import { Dialog } from './Common';
 
 /** Edits the authoritative .nfo copy in /data/inf, never the media mount. */
-export function VideoMetadataDialog({ video, actors, tags, onChanged, onClose }: {
+export function VideoMetadataDialog({ video, actors, producers, tags, onChanged, onClose }: {
   video: VideoDto;
   actors: ActorDto[];
+  producers: ProducerDto[];
   tags: TagDto[];
-  onChanged: (video: VideoDto, actors: ActorDto[], tags: TagDto[]) => void;
+  onChanged: (video: VideoDto, actors: ActorDto[], producers: ProducerDto[], tags: TagDto[]) => void;
   onClose: () => void;
 }) {
   const [title, setTitle] = useState(video.title);
@@ -18,6 +19,9 @@ export function VideoMetadataDialog({ video, actors, tags, onChanged, onClose }:
   const [actorIds, setActorIds] = useState(() => new Set(actors.map((actor) => actor.id)));
   const [actorPickerOpen, setActorPickerOpen] = useState(false);
   const [actorSearch, setActorSearch] = useState('');
+  const [allProducers, setAllProducers] = useState<ProducerDto[]>([]);
+  const [producerIds, setProducerIds] = useState(() => new Set(producers.map((producer) => producer.id)));
+  const [producerPickerOpen, setProducerPickerOpen] = useState(false);
   const [allTags, setAllTags] = useState<TagDto[]>([]);
   const [tagIds, setTagIds] = useState(() => new Set(tags.map((tag) => tag.id)));
   const [tagPickerOpen, setTagPickerOpen] = useState(false);
@@ -27,6 +31,7 @@ export function VideoMetadataDialog({ video, actors, tags, onChanged, onClose }:
 
   useEffect(() => {
     void api.get<{ items: ActorDto[] }>('/api/actors').then((data) => setAllActors(data.items)).catch(() => {});
+    void api.get<{ items: ProducerDto[] }>('/api/producers').then((data) => setAllProducers(data.items)).catch(() => {});
     void api.get<{ items: TagDto[] }>('/api/tags').then((data) => setAllTags(data.items)).catch(() => {});
   }, []);
 
@@ -34,8 +39,8 @@ export function VideoMetadataDialog({ video, actors, tags, onChanged, onClose }:
     setBusy(true);
     setError(null);
     try {
-      const result = await api.put<{ video: VideoDto; actors: ActorDto[]; tags: TagDto[] }>(`/api/videos/${video.id}/metadata`, { title, plot, aired, youtubeId, actorIds: [...actorIds], tagIds: [...tagIds] });
-      onChanged(result.video, result.actors, result.tags);
+      const result = await api.put<{ video: VideoDto; actors: ActorDto[]; producers: ProducerDto[]; tags: TagDto[] }>(`/api/videos/${video.id}/metadata`, { title, plot, aired, youtubeId, actorIds: [...actorIds], producerIds: [...producerIds], tagIds: [...tagIds] });
+      onChanged(result.video, result.actors, result.producers, result.tags);
       onClose();
     } catch (err: any) {
       setError(err?.message ?? 'Metadata could not be saved');
@@ -46,6 +51,7 @@ export function VideoMetadataDialog({ video, actors, tags, onChanged, onClose }:
 
   const matchingActors = allActors.filter((actor) => actor.name.toLocaleLowerCase().includes(actorSearch.trim().toLocaleLowerCase()));
   const selectedActors = allActors.filter((actor) => actorIds.has(actor.id));
+  const selectedProducers = allProducers.filter((producer) => producerIds.has(producer.id));
   const selectedTags = allTags.filter((tag) => tagIds.has(tag.id));
   const matchingTags = allTags.filter((tag) => tag.name.toLocaleLowerCase().includes(tagSearch.trim().toLocaleLowerCase()));
 
@@ -67,6 +73,15 @@ export function VideoMetadataDialog({ video, actors, tags, onChanged, onClose }:
             <div className="actor-select-options">{matchingTags.length ? matchingTags.map((tag) => <label key={tag.id} className="actor-option"><input type="checkbox" checked={tagIds.has(tag.id)} onChange={() => setTagIds((current) => { const next = new Set(current); if (next.has(tag.id)) next.delete(tag.id); else next.add(tag.id); return next; })} /><span>#{tag.name}</span></label>) : <div className="hint">No tags match the search.</div>}</div>
           </div> : null}
         </div> : <div className="hint">Create tags from the Tags menu first.</div>}
+      </div>
+      <div className="field">
+        <label>Producers</label>
+        {allProducers.length ? <div className="actor-select">
+          <button type="button" className="input actor-select-toggle" onClick={() => setProducerPickerOpen((open) => !open)} aria-expanded={producerPickerOpen}>
+            <span>{selectedProducers.length ? selectedProducers.map((producer) => producer.name).join(', ') : 'Choose producers'}</span><span aria-hidden="true">⌄</span>
+          </button>
+          {producerPickerOpen ? <div className="actor-select-menu"><div className="actor-select-options">{allProducers.map((producer) => <label key={producer.id} className="actor-option"><input type="checkbox" checked={producerIds.has(producer.id)} onChange={() => setProducerIds((current) => { const next = new Set(current); if (next.has(producer.id)) next.delete(producer.id); else next.add(producer.id); return next; })} /><span>{producer.name}</span></label>)}</div></div> : null}
+        </div> : <div className="hint">Create producers from the Producers menu first.</div>}
       </div>
       <div className="field">
         <label>Actors</label>

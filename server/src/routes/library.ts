@@ -22,6 +22,7 @@ import { getSettings, settingsFor } from '../settings.js';
 import {
   canSeeChannel,
   actorsForVideo,
+  producersForVideo,
   tagsForVideo,
   continueWatching,
   getChannel,
@@ -170,6 +171,7 @@ export function registerLibraryRoutes(app: FastifyInstance): void {
     const result = queryVideos(viewer, {
       channelId: q.channel ? String(q.channel) : undefined,
       actorId: q.actor ? String(q.actor) : undefined,
+      producerId: q.producer ? String(q.producer) : undefined,
       tagId: q.tag ? String(q.tag) : undefined,
       search: q.q ? String(q.q).slice(0, 200) : undefined,
       sort: parseSort(q.sort, settings.ui.defaultSort),
@@ -243,6 +245,7 @@ export function registerLibraryRoutes(app: FastifyInstance): void {
       },
       upNext,
       actors: actorsForVideo(row.id),
+      producers: producersForVideo(row.id),
       tags: tagsForVideo(row.id),
     };
   });
@@ -269,11 +272,17 @@ export function registerLibraryRoutes(app: FastifyInstance): void {
     const previous = readVideoNfo(file);
     const actorIds = Array.isArray(body.actorIds) ? body.actorIds.filter((id): id is string => typeof id === 'string') : [];
     const uniqueActorIds = [...new Set(actorIds)].slice(0, 50);
+    const producerIds = Array.isArray(body.producerIds) ? body.producerIds.filter((id): id is string => typeof id === 'string') : [];
+    const uniqueProducerIds = [...new Set(producerIds)].slice(0, 50);
     const tagIds = Array.isArray(body.tagIds) ? body.tagIds.filter((id): id is string => typeof id === 'string') : [];
     const uniqueTagIds = [...new Set(tagIds)].slice(0, 50);
     if (uniqueActorIds.length) {
       const known = db.prepare(`SELECT id FROM actors WHERE id IN (${uniqueActorIds.map(() => '?').join(',')})`).all(...uniqueActorIds) as { id: string }[];
       if (known.length !== uniqueActorIds.length) return reply.code(400).send({ error: 'One or more selected actors do not exist' });
+    }
+    if (uniqueProducerIds.length) {
+      const known = db.prepare(`SELECT id FROM producers WHERE id IN (${uniqueProducerIds.map(() => '?').join(',')})`).all(...uniqueProducerIds) as { id: string }[];
+      if (known.length !== uniqueProducerIds.length) return reply.code(400).send({ error: 'One or more selected producers do not exist' });
     }
     if (uniqueTagIds.length) {
       const known = db.prepare(`SELECT id FROM tags WHERE id IN (${uniqueTagIds.map(() => '?').join(',')})`).all(...uniqueTagIds) as { id: string }[];
@@ -294,12 +303,15 @@ export function registerLibraryRoutes(app: FastifyInstance): void {
       db.prepare('DELETE FROM video_actors WHERE video_id = ?').run(row.id);
       const insert = db.prepare('INSERT INTO video_actors (video_id, actor_id, position) VALUES (?, ?, ?)');
       uniqueActorIds.forEach((actorId, position) => insert.run(row.id, actorId, position));
+      db.prepare('DELETE FROM video_producers WHERE video_id = ?').run(row.id);
+      const insertProducer = db.prepare('INSERT INTO video_producers (video_id, producer_id, position) VALUES (?, ?, ?)');
+      uniqueProducerIds.forEach((producerId, position) => insertProducer.run(row.id, producerId, position));
       db.prepare('DELETE FROM video_tags WHERE video_id = ?').run(row.id);
       const insertTag = db.prepare('INSERT INTO video_tags (video_id, tag_id, position) VALUES (?, ?, ?)');
       uniqueTagIds.forEach((tagId, position) => insertTag.run(row.id, tagId, position));
     })();
     const updated = getVideo(request.user!, row.id);
-    return { video: mapVideo(updated!, request.user!), actors: actorsForVideo(row.id), tags: tagsForVideo(row.id) };
+    return { video: mapVideo(updated!, request.user!), actors: actorsForVideo(row.id), producers: producersForVideo(row.id), tags: tagsForVideo(row.id) };
   });
 
   // Sent by the player every few seconds while playing, and when leaving the page.

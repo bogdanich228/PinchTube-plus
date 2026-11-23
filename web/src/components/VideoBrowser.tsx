@@ -38,6 +38,7 @@ const SORT_OPTIONS = [
 interface Props {
   channelId?: string;
   actorId?: string;
+  producerId?: string;
   tagId?: string;
   search?: string;
   showChannel?: boolean;
@@ -48,6 +49,7 @@ interface Props {
 export function VideoBrowser({
   channelId,
   actorId,
+  producerId,
   tagId,
   search,
   showChannel = true,
@@ -86,6 +88,7 @@ export function VideoBrowser({
     query.set('watched', watched);
     if (channelId) query.set('channel', channelId);
     if (actorId) query.set('actor', actorId);
+    if (producerId) query.set('producer', producerId);
     if (tagId) query.set('tag', tagId);
     if (search) query.set('q', search);
 
@@ -103,7 +106,7 @@ export function VideoBrowser({
     return () => {
       cancelled = true;
     };
-  }, [channelId, actorId, tagId, search, sort, page, watched]);
+  }, [channelId, actorId, producerId, tagId, search, sort, page, watched]);
 
   const lastPage = Math.max(1, Math.ceil(total / pageSize));
 
