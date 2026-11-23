@@ -37,6 +37,7 @@ import { Actor, Actors } from './pages/Actors';
 import { Tag, Tags } from './pages/Tags';
 import { Account } from './pages/Account';
 import { Producer, Producers } from './pages/Producers';
+import { History } from './pages/History';
 import { QueueProvider } from './lib/queue-context';
 import { applyColours, readCachedColours } from './lib/accent';
 
@@ -65,6 +66,7 @@ function Router() {
       <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/videos" element={<Videos />} />
+        <Route path="/history" element={<History />} />
         <Route path="/channels" element={<Channels />} />
         <Route path="/channel/:id" element={<Channel />} />
         <Route path="/watch/:id" element={<Watch />} />

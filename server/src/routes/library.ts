@@ -161,8 +161,10 @@ export function registerLibraryRoutes(app: FastifyInstance): void {
     const settings = settingsFor(viewer.id);
     const limit = Math.min(200, Math.max(1, parseInt(String(q.limit ?? settings.ui.pageSize), 10) || settings.ui.pageSize));
     const page = Math.min(100000, Math.max(1, parseInt(String(q.page ?? 1), 10) || 1));
-    const watchedFilter =
-      q.watched === 'watched' || q.watched === 'unwatched'
+    const history = q.history === '1';
+    const watchedFilter = history
+      ? 'all'
+      : q.watched === 'watched' || q.watched === 'unwatched'
         ? q.watched
         : settings.ui.hideWatched
           ? 'unwatched'
@@ -176,6 +178,7 @@ export function registerLibraryRoutes(app: FastifyInstance): void {
       search: q.q ? String(q.q).slice(0, 200) : undefined,
       sort: parseSort(q.sort, settings.ui.defaultSort),
       watched: watchedFilter,
+      history,
       limit,
       offset: (page - 1) * limit,
     });

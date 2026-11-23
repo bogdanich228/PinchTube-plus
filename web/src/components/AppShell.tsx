@@ -23,6 +23,7 @@ import {
   IconMore,
   IconClose,
   IconGrid,
+  IconHistory,
   IconHome,
   IconLibrary,
   IconLogout,
@@ -48,6 +49,7 @@ function BrandMark() {
 /** The side menu's links. */
 const NAV = [
   { to: '/', label: 'Home', Icon: IconHome, end: true, tab: null },
+  { to: '/history', label: 'Watch history', Icon: IconHistory, end: false, tab: null },
   { to: '/videos', label: 'All videos', Icon: IconGrid, end: false, tab: null },
   { to: '/channels', label: 'Channels', Icon: IconChannels, end: false, tab: null },
   { to: '/queue', label: 'Queue', Icon: IconQueue, end: false, tab: null },
@@ -126,7 +128,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       ? 'videos'
       : location.pathname.startsWith('/producer') || location.pathname.startsWith('/actor')
         ? 'library'
-        : location.pathname.startsWith('/queue') || location.pathname.startsWith('/tag') ? 'other' : null;
+        : location.pathname.startsWith('/tag') ? 'other' : null;
 
   // Close the drawer on navigation, and whenever theater mode is left.
   useEffect(() => {
@@ -316,7 +318,6 @@ export function AppShell({ children }: { children: ReactNode }) {
               <Link to="/actors" className={location.pathname.startsWith('/actor') ? 'active' : ''}>Actors</Link>
             </>
           ) : <>
-            <Link to="/queue" className={location.pathname.startsWith('/queue') ? 'active' : ''}>Queue</Link>
             <Link to="/tags" className={location.pathname.startsWith('/tag') ? 'active' : ''}>Tags</Link>
           </>
           }
@@ -369,7 +370,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         <Link to="/" className={location.pathname === '/' ? 'tab active' : 'tab'}><IconHome /><span>Home</span></Link>
         <Link to="/videos" className={mobileSection === 'videos' ? 'tab active' : 'tab'}><IconGrid /><span>Videos</span></Link>
         <Link to="/producers" className={mobileSection === 'library' ? 'tab active' : 'tab'}><IconLibrary /><span>Library</span></Link>
-        <Link to="/queue" className={mobileSection === 'other' ? 'tab active' : 'tab'}><span className="tab-icon"><IconQueue />{queueCount > 0 ? <span className="dot" /> : null}</span><span>Other</span></Link>
+        <Link to="/tags" className={mobileSection === 'other' ? 'tab active' : 'tab'}><IconMore /><span>Other</span></Link>
         <Link to="/account" className={location.pathname === '/account' ? 'tab active tab-account' : 'tab tab-account'} aria-label="Account">{(user?.username?.trim().charAt(0) || 'U').toUpperCase()}</Link>
       </nav>
     </div>

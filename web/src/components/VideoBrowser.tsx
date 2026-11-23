@@ -40,6 +40,7 @@ interface Props {
   actorId?: string;
   producerId?: string;
   tagId?: string;
+  history?: boolean;
   search?: string;
   showChannel?: boolean;
   emptyTitle?: string;
@@ -51,6 +52,7 @@ export function VideoBrowser({
   actorId,
   producerId,
   tagId,
+  history = false,
   search,
   showChannel = true,
   emptyTitle = 'No videos found',
@@ -90,6 +92,7 @@ export function VideoBrowser({
     if (actorId) query.set('actor', actorId);
     if (producerId) query.set('producer', producerId);
     if (tagId) query.set('tag', tagId);
+    if (history) query.set('history', '1');
     if (search) query.set('q', search);
 
     api
@@ -106,7 +109,7 @@ export function VideoBrowser({
     return () => {
       cancelled = true;
     };
-  }, [channelId, actorId, producerId, tagId, search, sort, page, watched]);
+  }, [channelId, actorId, producerId, tagId, search, history, sort, page, watched]);
 
   const lastPage = Math.max(1, Math.ceil(total / pageSize));
 
@@ -114,6 +117,7 @@ export function VideoBrowser({
     <div>
       {/* Sort menu, watched filter, and the total */}
       <div className="toolbar">
+        {history ? null : <>
         <Select
           className="chip"
           value={sort}
@@ -140,6 +144,7 @@ export function VideoBrowser({
             {WATCHED_LABELS[watched] ?? WATCHED_LABELS.all}
           </span>
         </button>
+        </>}
 
         {items ? (
           <span className="muted" style={{ marginLeft: 'auto', fontSize: 13 }}>

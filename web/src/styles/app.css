@@ -580,6 +580,10 @@ button {
   background: var(--surface);
 }
 
+.account-history {
+  margin: 0 0 24px;
+}
+
 .account-links a {
   display: flex;
   align-items: center;

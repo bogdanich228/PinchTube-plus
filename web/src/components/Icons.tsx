@@ -21,6 +21,7 @@ const svg = (path: ReactNode, viewBox = '0 0 24 24') =>
   };
 
 export const IconHome = svg(<path d="M12 3 2 11h3v10h6v-6h2v6h6V11h3L12 3z" />);
+export const IconHistory = svg(<path d="M12 3a9 9 0 1 0 8.6 11.7l-1.9-.6A7 7 0 1 1 12 5v4l5 3-1 1.7-4-2.4V3h1z" />);
 export const IconGrid = svg(
   <path d="M3 3h8v8H3V3zm10 0h8v8h-8V3zM3 13h8v8H3v-8zm10 0h8v8h-8v-8z" />,
 );

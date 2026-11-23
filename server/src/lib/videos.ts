@@ -329,6 +329,8 @@ export interface QueryOptions {
   search?: string;
   sort?: SortKey;
   watched?: 'all' | 'watched' | 'unwatched';
+  /** Only videos the viewer has started, newest viewing activity first. */
+  history?: boolean;
   limit?: number;
   offset?: number;
 }
@@ -365,6 +367,7 @@ export function queryVideos(viewer: Viewer, options: QueryOptions): { items: Vid
 
   if (options.watched === 'watched') where.push('COALESCE(p.watched, 0) = 1');
   if (options.watched === 'unwatched') where.push('COALESCE(p.watched, 0) = 0');
+  if (options.history) where.push('p.updated_at IS NOT NULL');
 
   const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : '';
   const limit = Math.min(200, Math.max(1, options.limit ?? settingsFor(viewer.id).ui.pageSize));
@@ -380,8 +383,9 @@ export function queryVideos(viewer: Viewer, options: QueryOptions): { items: Vid
     )
     .get(params) as { n: number };
 
+  const order = options.history ? 'p.updated_at DESC' : orderBy(options.sort ?? 'date_desc');
   const rows = db
-    .prepare(`${SELECT_BASE} ${whereSql} ORDER BY ${orderBy(options.sort ?? 'date_desc')} LIMIT @limit OFFSET @offset`)
+    .prepare(`${SELECT_BASE} ${whereSql} ORDER BY ${order} LIMIT @limit OFFSET @offset`)
     .all({ ...params, limit, offset }) as VideoRow[];
 
   return { items: rows.map((row) => mapVideo(row, viewer)), total: countRow.n };
