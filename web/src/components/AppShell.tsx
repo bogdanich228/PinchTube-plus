@@ -319,7 +319,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <Link to="/queue" className={location.pathname.startsWith('/queue') ? 'active' : ''}>Queue</Link>
             <Link to="/tags" className={location.pathname.startsWith('/tag') ? 'active' : ''}>Tags</Link>
           </>
-          )}
+          }
         </nav>
       ) : null}
 
