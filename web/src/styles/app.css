@@ -622,6 +622,29 @@ button {
   .sidebar {
     display: block;
   }
+  .burger {
+    display: grid;
+  }
+  .app.sidebar-compact .sidebar {
+    width: 72px;
+    padding-left: 10px;
+    padding-right: 10px;
+  }
+  .app.sidebar-compact .nav-link {
+    position: relative;
+    justify-content: center;
+    gap: 0;
+    padding-left: 0;
+    padding-right: 0;
+  }
+  .app.sidebar-compact .nav-link > span:not(.badge) {
+    display: none;
+  }
+  .app.sidebar-compact .nav-link .badge {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+  }
   .tabbar {
     display: none;
   }

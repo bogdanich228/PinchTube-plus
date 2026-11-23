@@ -108,6 +108,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   useDeleteWatchedDownloads(location.pathname);
   const [query, setQuery] = useState('');
   const [navOpen, setNavOpen] = useState(false);
+  const [sidebarCompact, setSidebarCompact] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [mobileAccountOpen, setMobileAccountOpen] = useState(false);
   const profileMenu = useRef<HTMLDivElement>(null);
@@ -180,6 +181,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   return (
     <div
       className={`app card-${settings?.appearance.cardSize ?? 'md'}${theaterLayout ? ' theater' : ''}${
+        sidebarCompact ? ' sidebar-compact' : ''
+      }${
         drawerArmed && settings?.appearance.animateMenu !== false ? ' drawer-animated' : ''
       }`}
     >
@@ -188,11 +191,16 @@ export function AppShell({ children }: { children: ReactNode }) {
         <button
           className="icon-btn burger"
           onClick={() => {
-            setDrawerArmed(true);
-            setNavOpen((open) => !open);
+            if (theaterLayout) {
+              setDrawerArmed(true);
+              setNavOpen((open) => !open);
+            } else {
+              setSidebarCompact((compact) => !compact);
+            }
           }}
-          aria-label="Menu"
-          aria-expanded={navOpen}
+          aria-label={theaterLayout ? 'Menu' : sidebarCompact ? 'Expand navigation' : 'Collapse navigation'}
+          aria-expanded={theaterLayout ? navOpen : !sidebarCompact}
+          title={theaterLayout ? 'Menu' : sidebarCompact ? 'Expand navigation' : 'Collapse navigation'}
         >
           <IconMenu />
         </button>
@@ -335,6 +343,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               key={to}
               to={to}
               end={end}
+              title={sidebarCompact ? label : undefined}
               className={({ isActive }) => {
                 const active = tab
                   ? params.get('tab') === tab || (!params.get('tab') && tab === 'media')
