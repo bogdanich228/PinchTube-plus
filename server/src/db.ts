@@ -34,7 +34,7 @@ db.pragma('foreign_keys = ON');
  * existing database, e.g. `if (current < 7) { ...ALTER TABLE... }`, and raise
  * this number.
  */
-const SCHEMA_VERSION = 10;
+const SCHEMA_VERSION = 11;
 
 /**
  * An administrator's changes to a channel (lib/channel-edits.ts). Not tied to
@@ -69,9 +69,10 @@ const ACTORS_TABLE = `
 
 const PRODUCERS_TABLE = `
     CREATE TABLE IF NOT EXISTS producers (
-      id         TEXT PRIMARY KEY,
-      name       TEXT NOT NULL UNIQUE COLLATE NOCASE,
-      created_at INTEGER NOT NULL
+      id            TEXT PRIMARY KEY,
+      name          TEXT NOT NULL UNIQUE COLLATE NOCASE,
+      image_version INTEGER NOT NULL DEFAULT 0,
+      created_at    INTEGER NOT NULL
     );
     CREATE TABLE IF NOT EXISTS video_producers (
       video_id    TEXT NOT NULL REFERENCES videos(id) ON DELETE CASCADE,
@@ -302,6 +303,14 @@ export function migrate(): void {
   if (current === 9) {
     db.transaction(() => {
       db.exec(PRODUCERS_TABLE);
+      db.pragma(`user_version = ${SCHEMA_VERSION}`);
+    })();
+    return;
+  }
+
+  if (current === 10) {
+    db.transaction(() => {
+      db.exec('ALTER TABLE producers ADD COLUMN image_version INTEGER NOT NULL DEFAULT 0');
       db.pragma(`user_version = ${SCHEMA_VERSION}`);
     })();
     return;

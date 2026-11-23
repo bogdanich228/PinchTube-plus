@@ -36,7 +36,7 @@ import { Downloads, DownloadsChannel } from './pages/Downloads';
 import { Actor, Actors } from './pages/Actors';
 import { Tag, Tags } from './pages/Tags';
 import { Account } from './pages/Account';
-import { Producers } from './pages/Producers';
+import { Producer, Producers } from './pages/Producers';
 import { QueueProvider } from './lib/queue-context';
 import { applyColours, readCachedColours } from './lib/accent';
 
@@ -76,6 +76,7 @@ function Router() {
         <Route path="/downloads/channel/:key" element={<DownloadsChannel />} />
         <Route path="/actors" element={<Actors />} />
         <Route path="/producers" element={<Producers />} />
+        <Route path="/producer/:id" element={<Producer />} />
         <Route path="/actor/:id" element={<Actor />} />
         <Route path="/tags" element={<Tags />} />
         <Route path="/tag/:id" element={<Tag />} />

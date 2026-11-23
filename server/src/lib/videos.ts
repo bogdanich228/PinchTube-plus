@@ -224,11 +224,11 @@ export function actorsForVideo(videoId: string): ActorDto[] {
   `).all(videoId) as ActorDto[];
 }
 
-export interface ProducerDto { id: string; name: string; videoCount?: number; }
+export interface ProducerDto { id: string; name: string; imageVersion: number; videoCount?: number; }
 
 export function producersForVideo(videoId: string): ProducerDto[] {
   return db.prepare(`
-    SELECT p.id, p.name FROM video_producers vp JOIN producers p ON p.id = vp.producer_id
+    SELECT p.id, p.name, p.image_version AS imageVersion FROM video_producers vp JOIN producers p ON p.id = vp.producer_id
      WHERE vp.video_id = ? ORDER BY vp.position, p.name COLLATE NOCASE
   `).all(videoId) as ProducerDto[];
 }

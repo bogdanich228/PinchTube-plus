@@ -65,6 +65,13 @@ export function registerImageRoutes(app: FastifyInstance): void {
     return sendImage(request, reply, path.join(paths.actorImages, `${id}.jpg`), null, 300);
   });
 
+  app.get('/api/images/producers/:id', async (request, reply) => {
+    const id = String((request.params as any).id);
+    const producer = db.prepare('SELECT image_version FROM producers WHERE id = ?').get(id) as { image_version: number } | undefined;
+    if (!producer) return reply.code(404).send({ error: 'Producer not found' });
+    return sendImage(request, reply, path.join(paths.producerImages, `${id}.jpg`), null, 300);
+  });
+
   // A video's thumbnail: its own image file, else a frame from the video, else the channel poster.
   app.get('/api/images/video/:id/thumb', async (request, reply) => {
     const { id } = request.params as any;

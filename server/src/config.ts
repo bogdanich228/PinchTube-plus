@@ -55,6 +55,8 @@ export const paths = {
   info: config.infoDir,
   /** Compressed actor portraits, alongside editable metadata. */
   actorImages: path.join(config.infoDir, 'actors'),
+  /** Compressed producer artwork, alongside editable metadata. */
+  producerImages: path.join(config.infoDir, 'producers'),
 };
 
 /** Creates the config and cache folders on first start. */
@@ -68,6 +70,7 @@ export function ensureDirs(): void {
     paths.channelArt,
     paths.info,
     paths.actorImages,
+    paths.producerImages,
   ]) {
     fs.mkdirSync(dir, { recursive: true });
   }

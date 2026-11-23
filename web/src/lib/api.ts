@@ -151,7 +151,7 @@ export interface ActorDto {
   imageVersion: number;
   videoCount?: number;
 }
-export interface ProducerDto { id: string; name: string; videoCount?: number; }
+export interface ProducerDto { id: string; name: string; imageVersion: number; videoCount?: number; }
 export interface TagDto { id: string; name: string; videoCount?: number; }
 
 /** A chapter or SponsorBlock segment, in seconds. */
@@ -393,6 +393,7 @@ export const urls = {
   channelArt: (id: string, kind: 'poster' | 'banner' | 'fanart', width = 320, version = 0) =>
     `/api/images/channel/${id}/${kind}?w=${width}&v=${version}`,
   actorImage: (id: string, version = 0) => `/api/images/actors/${id}?v=${version}`,
+  producerImage: (id: string, version = 0) => `/api/images/producers/${id}?v=${version}`,
   original: (id: string) => `/api/stream/${id}/original`,
   hlsMaster: (id: string) => `/api/stream/${id}/master.m3u8`,
   hlsVariant: (id: string, rendition: string) => `/api/stream/${id}/${rendition}/index.m3u8`,

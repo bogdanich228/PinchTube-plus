@@ -556,9 +556,9 @@ export function Watch() {
             <h2>Producers</h2>
             <div className="producer-row">
               {data.producers.map((producer) => (
-                <Link className="producer-chip" key={producer.id} to={`/videos?producer=${producer.id}`}>
-                  <span>{producer.name.charAt(0).toUpperCase()}</span>
-                  <strong>{producer.name}</strong>
+                <Link className="producer-chip" key={producer.id} to={`/producer/${producer.id}`}>
+                  <img src={urls.producerImage(producer.id, producer.imageVersion)} alt="" onError={(event) => { event.currentTarget.style.opacity = '0'; }} />
+                  <span>{producer.name}</span>
                 </Link>
               ))}
             </div>
