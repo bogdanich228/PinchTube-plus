@@ -94,6 +94,10 @@ export interface VideoNfo {
   sourceUrl: string | null;
   season: string | null;
   episode: string | null;
+  /** Undefined means this sidecar predates PinchTube's relationship mirror. */
+  actorIds?: string[];
+  producerIds?: string[];
+  tagIds?: string[];
 }
 
 /** Escapes text for the small XML documents we write ourselves. */
@@ -130,10 +134,35 @@ export function writeVideoNfo(file: string, value: VideoNfo): void {
       ? `  <uniqueid type="youtube" default="true">${xml(content!)}</uniqueid>`
       : `  <${name}>${xml(content!)}</${name}>`)
     .join('\n');
+  // These ids are PinchTube's own relationships, not Kodi metadata. Keeping
+  // them in the editable sidecar lets a temporarily removed video regain its
+  // actors, producers and tags when it is scanned back into the library.
+  const relationships: [string, string[] | undefined][] = [
+    ['pinchtube-actor-id', value.actorIds],
+    ['pinchtube-producer-id', value.producerIds],
+    ['pinchtube-tag-id', value.tagIds],
+  ];
+  const relationshipBody = relationships
+    .filter(([, ids]) => ids !== undefined)
+    .flatMap(([name, ids]) => (ids ?? []).map((id) => `  <${name}>${xml(id)}</${name}>`))
+    .join('\n');
+  const contents = [body, relationshipBody].filter(Boolean).join('\n');
   fs.mkdirSync(path.dirname(file), { recursive: true });
   const temporary = `${file}.${process.pid}.${Date.now()}.tmp`;
-  fs.writeFileSync(temporary, `<?xml version="1.0" encoding="UTF-8"?>\n<episodedetails>\n${body}\n</episodedetails>\n`, 'utf8');
+  fs.writeFileSync(temporary, `<?xml version="1.0" encoding="UTF-8"?>\n<episodedetails>\n${contents}\n</episodedetails>\n`, 'utf8');
   fs.renameSync(temporary, file);
+}
+
+/** All text values from a repeated XML tag; unlike `first`, an empty tag is retained. */
+function values(value: unknown): string[] {
+  if (value === undefined || value === null) return [];
+  if (Array.isArray(value)) return value.flatMap(values);
+  if (typeof value === 'object') {
+    const text = (value as any)['#text'];
+    return text === undefined ? [] : values(text);
+  }
+  const text = decodeEntities(String(value)).trim();
+  return text ? [text] : [];
 }
 
 /** Reads one video's .nfo; null if it is missing or not valid XML. */
@@ -173,6 +202,9 @@ export function readVideoNfo(file: string): VideoNfo | null {
     sourceUrl: first(node.source),
     season: first(node.season),
     episode: first(node.episode),
+    actorIds: node['pinchtube-actor-id'] === undefined ? undefined : values(node['pinchtube-actor-id']),
+    producerIds: node['pinchtube-producer-id'] === undefined ? undefined : values(node['pinchtube-producer-id']),
+    tagIds: node['pinchtube-tag-id'] === undefined ? undefined : values(node['pinchtube-tag-id']),
   };
 }
 

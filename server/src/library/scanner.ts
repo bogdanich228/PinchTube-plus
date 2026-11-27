@@ -46,7 +46,8 @@ const PROBE_CONCURRENCY = 4;
  * rebuilt rather than being kept alive by the directory-mtime fast path.
  */
 // 5: metadata moved to the editable /data/inf mirror.
-const SCAN_LOGIC_VERSION = 5;
+// 6: persist video relationships in that mirror too.
+const SCAN_LOGIC_VERSION = 6;
 
 /** Half-written downloads, which are unplayable and must never enter the library. */
 const PARTIAL_MARKERS = ['.temp', '.part', '.tmp', '.download', '.crdownload', '.ytdl'];
@@ -227,6 +228,43 @@ const upsertChannel = db.prepare(`
 `);
 
 const selectVideo = db.prepare('SELECT id, mtime, size, duration, chapters FROM videos WHERE id = ?');
+
+/** Restores relationships stored by PinchTube in the editable sidecar. */
+function restoreVideoRelationships(videoId: string, nfo: VideoNfo | null): void {
+  if (!nfo) return;
+  const relationships: [string[] | undefined, string, string, string][] = [
+    [nfo.actorIds, 'video_actors', 'actor_id', 'actors'],
+    [nfo.producerIds, 'video_producers', 'producer_id', 'producers'],
+    [nfo.tagIds, 'video_tags', 'tag_id', 'tags'],
+  ];
+  db.transaction(() => {
+    for (const [ids, table, column, relatedTable] of relationships) {
+      // Old/source .nfo files have no PinchTube fields, so never overwrite
+      // relationships unless the field was deliberately written by us.
+      if (ids === undefined) continue;
+      db.prepare(`DELETE FROM ${table} WHERE video_id = ?`).run(videoId);
+      const insert = db.prepare(`INSERT OR IGNORE INTO ${table} (video_id, ${column}, position) VALUES (?, ?, ?)`);
+      const exists = db.prepare(`SELECT 1 FROM ${relatedTable} WHERE id = ?`);
+      ids.forEach((id, position) => {
+        if (exists.get(id)) insert.run(videoId, id, position);
+      });
+    }
+  })();
+}
+
+/** Adds relationship fields to sidecars created before they were persisted. */
+function mirrorVideoRelationships(file: string, videoId: string, nfo: VideoNfo | null): void {
+  if (!nfo || (nfo.actorIds !== undefined && nfo.producerIds !== undefined && nfo.tagIds !== undefined)) return;
+  const ids = (table: string, column: string): string[] => db.prepare(
+    `SELECT ${column} AS id FROM ${table} WHERE video_id = ? ORDER BY position`,
+  ).all(videoId).map((row: any) => row.id);
+  writeVideoNfo(file, {
+    ...nfo,
+    actorIds: nfo.actorIds ?? ids('video_actors', 'actor_id'),
+    producerIds: nfo.producerIds ?? ids('video_producers', 'producer_id'),
+    tagIds: nfo.tagIds ?? ids('video_tags', 'tag_id'),
+  });
+}
 
 /**
  * Adds a video or updates it. COALESCE keeps the stored technical details
@@ -603,6 +641,8 @@ async function scanVideoDirectory(
       added_at: mtime,
       last_seen: startedAt,
     });
+    restoreVideoRelationships(id, nfo);
+    mirrorVideoRelationships(infoNfoPath(root, file), id, nfo);
 
     if (existing) scanState.videosUpdated += 1;
     else scanState.videosAdded += 1;

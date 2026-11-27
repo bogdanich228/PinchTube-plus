@@ -311,6 +311,9 @@ export function registerLibraryRoutes(app: FastifyInstance): void {
       sourceUrl: sourceUrl || null,
       season: previous?.season ?? null,
       episode: previous?.episode ?? null,
+      actorIds: uniqueActorIds,
+      producerIds: uniqueProducerIds,
+      tagIds: uniqueTagIds,
     });
     refreshVideoMetadata(row.id);
     db.transaction(() => {
