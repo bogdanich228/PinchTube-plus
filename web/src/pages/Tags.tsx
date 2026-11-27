@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { api, type TagDto } from '../lib/api';
 import { EmptyState, Spinner } from '../components/Common';
-import { IconPlus, IconTrash } from '../components/Icons';
+import { IconClose, IconPlus } from '../components/Icons';
 import { useApp } from '../lib/app-context';
 import { VideoBrowser } from '../components/VideoBrowser';
 
@@ -19,7 +19,7 @@ export function Tags() {
   return <div className="page tags-page"><h1 className="page-title">Tags</h1>
     {user?.isAdmin ? <div className="tag-create"><input className="input" value={name} placeholder="Tag name" maxLength={80} onChange={(event) => setName(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') void add(); }} /><button className="btn primary" disabled={!name.trim()} onClick={() => void add()}><IconPlus /> Add tag</button></div> : null}
     {error ? <div className="notice error">{error}</div> : null}
-    {!tags.length ? <EmptyState title="No tags yet" message={user?.isAdmin ? 'Create tags here, then assign them in Edit metadata.' : 'No tags have been created yet.'} /> : <div className="tag-manager">{tags.map((tag) => <div className="tag-manager-row" key={tag.id}><Link className="tag-chip" to={`/tag/${tag.id}`}>#{tag.name}</Link><span className="muted">{tag.videoCount ?? 0} videos</span>{user?.isAdmin ? <button className="icon-btn danger" title="Delete tag" onClick={() => void remove(tag)}><IconTrash /></button> : null}</div>)}</div>}
+    {!tags.length ? <EmptyState title="No tags yet" message={user?.isAdmin ? 'Create tags here, then assign them in Edit metadata.' : 'No tags have been created yet.'} /> : <div className="tag-manager">{tags.map((tag) => <div className="tag-manager-row" key={tag.id}><Link className="tag-chip" to={`/tag/${tag.id}`}>#{tag.name}</Link>{user?.isAdmin ? <button className="icon-btn danger" title="Delete tag" onClick={() => void remove(tag)}><IconClose /></button> : null}</div>)}</div>}
   </div>;
 }
 
