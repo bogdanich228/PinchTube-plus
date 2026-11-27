@@ -141,6 +141,7 @@ export interface VideoDto {
   hasThumb: boolean;
   subtitles: { index: number; lang: string; label: string }[];
   youtubeId: string | null;
+  sourceUrl: string | null;
   chapters: Chapter[];
   progress: { position: number; watched: boolean };
 }

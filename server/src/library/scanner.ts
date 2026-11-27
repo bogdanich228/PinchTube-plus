@@ -236,11 +236,11 @@ const insertVideo = db.prepare(`
   INSERT INTO videos (
     id, channel_id, path, dir, rel_path, season, title, plot, aired,
     duration, width, height, fps, vcodec, acodec, container, bitrate,
-    size, mtime, thumb, subtitles, youtube_id, chapters, added_at, last_seen
+    size, mtime, thumb, subtitles, youtube_id, source_url, chapters, added_at, last_seen
   ) VALUES (
     @id, @channel_id, @path, @dir, @rel_path, @season, @title, @plot, @aired,
     @duration, @width, @height, @fps, @vcodec, @acodec, @container, @bitrate,
-    @size, @mtime, @thumb, @subtitles, @youtube_id, @chapters, @added_at, @last_seen
+    @size, @mtime, @thumb, @subtitles, @youtube_id, @source_url, @chapters, @added_at, @last_seen
   )
   ON CONFLICT(id) DO UPDATE SET
     channel_id = excluded.channel_id,
@@ -264,6 +264,7 @@ const insertVideo = db.prepare(`
     thumb      = excluded.thumb,
     subtitles  = excluded.subtitles,
     youtube_id = COALESCE(excluded.youtube_id, videos.youtube_id),
+    source_url = excluded.source_url,
     chapters   = COALESCE(excluded.chapters, videos.chapters),
     last_seen  = excluded.last_seen
 `);
@@ -552,6 +553,7 @@ async function scanVideoDirectory(
       aired: sourceNfo?.aired ?? mtime,
       showTitle: sourceNfo?.showTitle ?? null,
       youtubeId: sourceNfo?.youtubeId ?? youtubeIdFromName(base),
+      sourceUrl: sourceNfo?.sourceUrl ?? null,
       season: sourceNfo?.season ?? null,
       episode: sourceNfo?.episode ?? null,
     });
@@ -594,6 +596,7 @@ async function scanVideoDirectory(
       thumb: group.thumb || null,
       subtitles: group.subtitles.length ? JSON.stringify(group.subtitles) : null,
       youtube_id: youtubeId,
+      source_url: nfo?.sourceUrl ?? null,
       chapters,
       // The downloader writes the file when it downloads it, so mtime is a good
       // stand-in for "added to the library".
@@ -608,8 +611,8 @@ async function scanVideoDirectory(
 
 /** Re-read one editable sidecar immediately after the metadata API writes it. */
 export function refreshVideoMetadata(videoId: string): void {
-  const row = db.prepare('SELECT path, title, plot, aired, youtube_id, duration FROM videos WHERE id = ?').get(videoId) as
-    | { path: string; title: string; plot: string | null; aired: number | null; youtube_id: string | null; duration: number | null }
+  const row = db.prepare('SELECT path, title, plot, aired, youtube_id, source_url, duration FROM videos WHERE id = ?').get(videoId) as
+    | { path: string; title: string; plot: string | null; aired: number | null; youtube_id: string | null; source_url: string | null; duration: number | null }
     | undefined;
   if (!row) return;
   const root = getSettings().library.mediaPath;
@@ -620,11 +623,12 @@ export function refreshVideoMetadata(videoId: string): void {
   const plot = nfo.plot || null;
   const youtubeId = isYoutubeId(nfo.youtubeId) ? nfo.youtubeId : youtubeIdFromName(path.parse(row.path).name);
   const chapters = JSON.stringify(chaptersFromDescription(plot, row.duration));
-  db.prepare('UPDATE videos SET title = ?, plot = ?, aired = ?, youtube_id = ?, chapters = ? WHERE id = ?').run(
+  db.prepare('UPDATE videos SET title = ?, plot = ?, aired = ?, youtube_id = ?, source_url = ?, chapters = ? WHERE id = ?').run(
     title,
     plot,
     nfo.aired ?? row.aired,
     youtubeId,
+    nfo.sourceUrl,
     chapters,
     videoId,
   );

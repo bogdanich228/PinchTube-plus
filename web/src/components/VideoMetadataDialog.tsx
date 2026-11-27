@@ -15,12 +15,13 @@ export function VideoMetadataDialog({ video, actors, producers, tags, onChanged,
   const [plot, setPlot] = useState(video.plot ?? '');
   const [aired, setAired] = useState(video.aired ? new Date(video.aired).toISOString().slice(0, 10) : '');
   const [youtubeId, setYoutubeId] = useState(video.youtubeId ?? '');
+  const [sourceUrl, setSourceUrl] = useState(video.sourceUrl ?? (video.youtubeId ? `https://www.youtube.com/watch?v=${video.youtubeId}` : ''));
   const [allActors, setAllActors] = useState<ActorDto[]>([]);
   const [actorIds, setActorIds] = useState(() => new Set(actors.map((actor) => actor.id)));
   const [actorPickerOpen, setActorPickerOpen] = useState(false);
   const [actorSearch, setActorSearch] = useState('');
   const [allProducers, setAllProducers] = useState<ProducerDto[]>([]);
-  const [producerIds, setProducerIds] = useState(() => new Set(producers.map((producer) => producer.id)));
+  const [producerId, setProducerId] = useState<string | null>(() => producers[0]?.id ?? null);
   const [producerPickerOpen, setProducerPickerOpen] = useState(false);
   const [allTags, setAllTags] = useState<TagDto[]>([]);
   const [tagIds, setTagIds] = useState(() => new Set(tags.map((tag) => tag.id)));
@@ -39,7 +40,7 @@ export function VideoMetadataDialog({ video, actors, producers, tags, onChanged,
     setBusy(true);
     setError(null);
     try {
-      const result = await api.put<{ video: VideoDto; actors: ActorDto[]; producers: ProducerDto[]; tags: TagDto[] }>(`/api/videos/${video.id}/metadata`, { title, plot, aired, youtubeId, actorIds: [...actorIds], producerIds: [...producerIds], tagIds: [...tagIds] });
+      const result = await api.put<{ video: VideoDto; actors: ActorDto[]; producers: ProducerDto[]; tags: TagDto[] }>(`/api/videos/${video.id}/metadata`, { title, plot, aired, youtubeId, sourceUrl, actorIds: [...actorIds], producerIds: producerId ? [producerId] : [], tagIds: [...tagIds] });
       onChanged(result.video, result.actors, result.producers, result.tags);
       onClose();
     } catch (err: any) {
@@ -51,7 +52,7 @@ export function VideoMetadataDialog({ video, actors, producers, tags, onChanged,
 
   const matchingActors = allActors.filter((actor) => actor.name.toLocaleLowerCase().includes(actorSearch.trim().toLocaleLowerCase()));
   const selectedActors = allActors.filter((actor) => actorIds.has(actor.id));
-  const selectedProducers = allProducers.filter((producer) => producerIds.has(producer.id));
+  const selectedProducer = allProducers.find((producer) => producer.id === producerId);
   const selectedTags = allTags.filter((tag) => tagIds.has(tag.id));
   const matchingTags = allTags.filter((tag) => tag.name.toLocaleLowerCase().includes(tagSearch.trim().toLocaleLowerCase()));
 
@@ -75,12 +76,12 @@ export function VideoMetadataDialog({ video, actors, producers, tags, onChanged,
         </div> : <div className="hint">Create tags from the Tags menu first.</div>}
       </div>
       <div className="field">
-        <label>Producers</label>
+        <label>Producer</label>
         {allProducers.length ? <div className="actor-select">
           <button type="button" className="input actor-select-toggle" onClick={() => setProducerPickerOpen((open) => !open)} aria-expanded={producerPickerOpen}>
-            <span>{selectedProducers.length ? selectedProducers.map((producer) => producer.name).join(', ') : 'Choose producers'}</span><span aria-hidden="true">⌄</span>
+            <span>{selectedProducer?.name ?? 'Choose a producer'}</span><span aria-hidden="true">⌄</span>
           </button>
-          {producerPickerOpen ? <div className="actor-select-menu"><div className="actor-select-options">{allProducers.map((producer) => <label key={producer.id} className="actor-option"><input type="checkbox" checked={producerIds.has(producer.id)} onChange={() => setProducerIds((current) => { const next = new Set(current); if (next.has(producer.id)) next.delete(producer.id); else next.add(producer.id); return next; })} /><span>{producer.name}</span></label>)}</div></div> : null}
+          {producerPickerOpen ? <div className="actor-select-menu"><div className="actor-select-options"><label className="actor-option"><input type="radio" name="video-producer" checked={producerId === null} onChange={() => { setProducerId(null); setProducerPickerOpen(false); }} /><span>No producer</span></label>{allProducers.map((producer) => <label key={producer.id} className="actor-option"><input type="radio" name="video-producer" checked={producerId === producer.id} onChange={() => { setProducerId(producer.id); setProducerPickerOpen(false); }} /><span>{producer.name}</span></label>)}</div></div> : null}
         </div> : <div className="hint">Create producers from the Producers menu first.</div>}
       </div>
       <div className="field">
@@ -111,8 +112,8 @@ export function VideoMetadataDialog({ video, actors, producers, tags, onChanged,
         <input id="video-edit-aired" className="input" type="date" value={aired} onChange={(event) => setAired(event.target.value)} />
       </div>
       <div className="field">
-        <label htmlFor="video-edit-youtube">YouTube ID</label>
-        <input id="video-edit-youtube" className="input" value={youtubeId} maxLength={64} onChange={(event) => setYoutubeId(event.target.value)} />
+        <label htmlFor="video-edit-source-url">Source link</label>
+        <input id="video-edit-source-url" className="input" type="url" value={sourceUrl} maxLength={2000} placeholder="https://…" onChange={(event) => setSourceUrl(event.target.value)} />
       </div>
       <div className="download-actions" style={{ justifyContent: 'flex-end', marginTop: 12 }}>
         <button className="btn" onClick={onClose} disabled={busy}>Cancel</button>

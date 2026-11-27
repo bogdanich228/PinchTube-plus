@@ -262,10 +262,18 @@ export function registerLibraryRoutes(app: FastifyInstance): void {
     const plot = typeof body.plot === 'string' ? body.plot.trim() : '';
     const airedText = typeof body.aired === 'string' ? body.aired.trim() : '';
     const youtubeId = typeof body.youtubeId === 'string' ? body.youtubeId.trim() : '';
+    const sourceUrl = typeof body.sourceUrl === 'string' ? body.sourceUrl.trim() : '';
     if (!title || title.length > MAX_TITLE_LENGTH) {
       return reply.code(400).send({ error: `The title must be 1 to ${MAX_TITLE_LENGTH} characters` });
     }
     if (plot.length > MAX_PLOT_LENGTH) return reply.code(400).send({ error: `The description can be at most ${MAX_PLOT_LENGTH} characters` });
+    if (sourceUrl.length > 2_000) return reply.code(400).send({ error: 'The source link can be at most 2000 characters' });
+    if (sourceUrl) {
+      try {
+        const parsed = new URL(sourceUrl);
+        if (!['http:', 'https:'].includes(parsed.protocol)) throw new Error();
+      } catch { return reply.code(400).send({ error: 'Use a valid http or https source link' }); }
+    }
     const aired = airedText ? Date.parse(`${airedText}T00:00:00Z`) : null;
     if (airedText && !Number.isFinite(aired)) return reply.code(400).send({ error: 'Use a valid release date' });
 
@@ -276,7 +284,8 @@ export function registerLibraryRoutes(app: FastifyInstance): void {
     const actorIds = Array.isArray(body.actorIds) ? body.actorIds.filter((id): id is string => typeof id === 'string') : [];
     const uniqueActorIds = [...new Set(actorIds)].slice(0, 50);
     const producerIds = Array.isArray(body.producerIds) ? body.producerIds.filter((id): id is string => typeof id === 'string') : [];
-    const uniqueProducerIds = [...new Set(producerIds)].slice(0, 50);
+    const uniqueProducerIds = [...new Set(producerIds)];
+    if (uniqueProducerIds.length > 1) return reply.code(400).send({ error: 'Only one producer can be selected' });
     const tagIds = Array.isArray(body.tagIds) ? body.tagIds.filter((id): id is string => typeof id === 'string') : [];
     const uniqueTagIds = [...new Set(tagIds)].slice(0, 50);
     if (uniqueActorIds.length) {
@@ -298,6 +307,7 @@ export function registerLibraryRoutes(app: FastifyInstance): void {
       aired,
       showTitle: previous?.showTitle ?? null,
       youtubeId: youtubeId || null,
+      sourceUrl: sourceUrl || null,
       season: previous?.season ?? null,
       episode: previous?.episode ?? null,
     });

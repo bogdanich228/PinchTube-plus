@@ -34,7 +34,7 @@ db.pragma('foreign_keys = ON');
  * existing database, e.g. `if (current < 7) { ...ALTER TABLE... }`, and raise
  * this number.
  */
-const SCHEMA_VERSION = 11;
+const SCHEMA_VERSION = 12;
 
 /**
  * An administrator's changes to a channel (lib/channel-edits.ts). Not tied to
@@ -176,6 +176,7 @@ const SCHEMA = `
       thumb        TEXT,
       subtitles    TEXT,
       youtube_id   TEXT,
+      source_url   TEXT,
       -- JSON list; NULL means "not yet looked for", '[]' means "looked, none".
       chapters     TEXT,
       added_at     INTEGER NOT NULL,
@@ -311,6 +312,14 @@ export function migrate(): void {
   if (current === 10) {
     db.transaction(() => {
       db.exec('ALTER TABLE producers ADD COLUMN image_version INTEGER NOT NULL DEFAULT 0');
+      db.pragma(`user_version = ${SCHEMA_VERSION}`);
+    })();
+    return;
+  }
+
+  if (current === 11) {
+    db.transaction(() => {
+      db.exec('ALTER TABLE videos ADD COLUMN source_url TEXT');
       db.pragma(`user_version = ${SCHEMA_VERSION}`);
     })();
     return;

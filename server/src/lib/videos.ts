@@ -135,6 +135,7 @@ export interface VideoRow {
   thumb: string | null;
   subtitles: string | null;
   youtube_id?: string | null;
+  source_url?: string | null;
   chapters?: string | null;
   added_at: number;
   channel_title?: string;
@@ -204,6 +205,7 @@ export interface VideoDto {
   hasThumb: boolean;
   subtitles: { index: number; lang: string; label: string }[];
   youtubeId: string | null;
+  sourceUrl: string | null;
   chapters: { start: number; end: number; title: string; kind: 'chapter' | 'sponsor' }[];
   progress: { position: number; watched: boolean };
 }
@@ -283,6 +285,7 @@ export function mapVideo(row: VideoRow, viewer?: Viewer): VideoDto {
     hasThumb: Boolean(row.thumb) || Boolean(row.duration),
     subtitles: parseSubtitles(row.subtitles).map(({ index, lang, label }) => ({ index, lang, label })),
     youtubeId: row.youtube_id ?? null,
+    sourceUrl: row.source_url ?? null,
     chapters: parseChapters(row.chapters),
     progress: { position, watched: Boolean(row.p_watched) },
   };

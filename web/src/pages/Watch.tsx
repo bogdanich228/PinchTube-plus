@@ -408,6 +408,7 @@ export function Watch() {
   const youtubeUrl = video.youtubeId
     ? `https://${window.matchMedia('(pointer: coarse)').matches ? 'm' : 'www'}.youtube.com/watch?v=${video.youtubeId}`
     : null;
+  const sourceUrl = video.sourceUrl ?? youtubeUrl;
 
   return (
     <div className={theater ? 'watch theater' : 'watch'}>
@@ -506,16 +507,16 @@ export function Watch() {
                   : 'Download'}
             </button>
 
-            {youtubeUrl ? (
+            {sourceUrl ? (
               <a
                 className="btn"
-                href={youtubeUrl}
+                href={sourceUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                title="Open on YouTube"
+                title="Open source"
               >
                 <IconYouTube />
-                YouTube
+                Source
               </a>
             ) : null}
             {watched ? (

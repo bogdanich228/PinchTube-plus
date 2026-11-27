@@ -91,6 +91,7 @@ export interface VideoNfo {
   aired: number | null;
   showTitle: string | null;
   youtubeId: string | null;
+  sourceUrl: string | null;
   season: string | null;
   episode: string | null;
 }
@@ -119,6 +120,7 @@ export function writeVideoNfo(file: string, value: VideoNfo): void {
     ['aired', nfoDate(value.aired)],
     ['showtitle', value.showTitle],
     ['uniqueid', value.youtubeId],
+    ['source', value.sourceUrl],
     ['season', value.season],
     ['episode', value.episode],
   ];
@@ -168,6 +170,7 @@ export function readVideoNfo(file: string): VideoNfo | null {
     aired: parseNfoDate(first(node.aired) ?? first(node.premiered) ?? first(node.dateadded)),
     showTitle: first(node.showtitle),
     youtubeId: first(node.uniqueid) ?? first(node.id),
+    sourceUrl: first(node.source),
     season: first(node.season),
     episode: first(node.episode),
   };
