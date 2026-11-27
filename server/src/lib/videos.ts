@@ -329,6 +329,8 @@ export interface QueryOptions {
   actorId?: string;
   producerId?: string;
   tagId?: string;
+  /** Videos with no rows in video_tags. */
+  untagged?: boolean;
   search?: string;
   sort?: SortKey;
   watched?: 'all' | 'watched' | 'unwatched';
@@ -359,6 +361,7 @@ export function queryVideos(viewer: Viewer, options: QueryOptions): { items: Vid
     where.push('v.id IN (SELECT video_id FROM video_tags WHERE tag_id = @tagId)');
     params.tagId = options.tagId;
   }
+  if (options.untagged) where.push('NOT EXISTS (SELECT 1 FROM video_tags WHERE video_id = v.id)');
 
   if (options.search && options.search.trim()) {
     // % and _ are LIKE wildcards; escaped, so a search for "100%" means exactly that.

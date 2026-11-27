@@ -40,6 +40,7 @@ interface Props {
   actorId?: string;
   producerId?: string;
   tagId?: string;
+  untagged?: boolean;
   history?: boolean;
   search?: string;
   showChannel?: boolean;
@@ -52,6 +53,7 @@ export function VideoBrowser({
   actorId,
   producerId,
   tagId,
+  untagged = false,
   history = false,
   search,
   showChannel = true,
@@ -92,6 +94,7 @@ export function VideoBrowser({
     if (actorId) query.set('actor', actorId);
     if (producerId) query.set('producer', producerId);
     if (tagId) query.set('tag', tagId);
+    if (untagged) query.set('untagged', '1');
     if (history) query.set('history', '1');
     if (search) query.set('q', search);
 
@@ -109,7 +112,7 @@ export function VideoBrowser({
     return () => {
       cancelled = true;
     };
-  }, [channelId, actorId, producerId, tagId, search, history, sort, page, watched]);
+  }, [channelId, actorId, producerId, tagId, untagged, search, history, sort, page, watched]);
 
   const lastPage = Math.max(1, Math.ceil(total / pageSize));
 

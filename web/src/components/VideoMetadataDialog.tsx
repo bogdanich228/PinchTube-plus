@@ -1,29 +1,29 @@
 import { useEffect, useState } from 'react';
-import { api, type ActorDto, type ProducerDto, type TagDto, type VideoDto } from '../lib/api';
-import { Dialog } from './Common';
+import { api, urls, type ActorDto, type ProducerDto, type TagDto, type VideoDto } from '../lib/api';
 
 /** Edits the authoritative .nfo copy in /data/inf, never the media mount. */
-export function VideoMetadataDialog({ video, actors, producers, tags, onChanged, onClose }: {
+export function VideoMetadataEditor({ video, actors, producers, tags, onChanged, onCancel, details }: {
   video: VideoDto;
   actors: ActorDto[];
   producers: ProducerDto[];
   tags: TagDto[];
   onChanged: (video: VideoDto, actors: ActorDto[], producers: ProducerDto[], tags: TagDto[]) => void;
-  onClose: () => void;
+  onCancel: () => void;
+  details: string;
 }) {
   const [title, setTitle] = useState(video.title);
   const [plot, setPlot] = useState(video.plot ?? '');
   const [aired, setAired] = useState(video.aired ? new Date(video.aired).toISOString().slice(0, 10) : '');
   const [youtubeId, setYoutubeId] = useState(video.youtubeId ?? '');
   const [sourceUrl, setSourceUrl] = useState(video.sourceUrl ?? (video.youtubeId ? `https://www.youtube.com/watch?v=${video.youtubeId}` : ''));
-  const [allActors, setAllActors] = useState<ActorDto[]>([]);
+  const [allActors, setAllActors] = useState<ActorDto[]>(actors);
   const [actorIds, setActorIds] = useState(() => new Set(actors.map((actor) => actor.id)));
   const [actorPickerOpen, setActorPickerOpen] = useState(false);
   const [actorSearch, setActorSearch] = useState('');
-  const [allProducers, setAllProducers] = useState<ProducerDto[]>([]);
+  const [allProducers, setAllProducers] = useState<ProducerDto[]>(producers);
   const [producerId, setProducerId] = useState<string | null>(() => producers[0]?.id ?? null);
   const [producerPickerOpen, setProducerPickerOpen] = useState(false);
-  const [allTags, setAllTags] = useState<TagDto[]>([]);
+  const [allTags, setAllTags] = useState<TagDto[]>(tags);
   const [tagIds, setTagIds] = useState(() => new Set(tags.map((tag) => tag.id)));
   const [tagPickerOpen, setTagPickerOpen] = useState(false);
   const [tagSearch, setTagSearch] = useState('');
@@ -42,7 +42,7 @@ export function VideoMetadataDialog({ video, actors, producers, tags, onChanged,
     try {
       const result = await api.put<{ video: VideoDto; actors: ActorDto[]; producers: ProducerDto[]; tags: TagDto[] }>(`/api/videos/${video.id}/metadata`, { title, plot, aired, youtubeId, sourceUrl, actorIds: [...actorIds], producerIds: producerId ? [producerId] : [], tagIds: [...tagIds] });
       onChanged(result.video, result.actors, result.producers, result.tags);
-      onClose();
+      onCancel();
     } catch (err: any) {
       setError(err?.message ?? 'Metadata could not be saved');
     } finally {
@@ -57,68 +57,47 @@ export function VideoMetadataDialog({ video, actors, producers, tags, onChanged,
   const matchingTags = allTags.filter((tag) => tag.name.toLocaleLowerCase().includes(tagSearch.trim().toLocaleLowerCase()));
 
   return (
-    <Dialog title="Edit video metadata" onClose={onClose} width={600}>
+    <>
+      <input id="video-edit-title" className="input watch-title watch-title-input" aria-label="Title" value={title} maxLength={200} onChange={(event) => setTitle(event.target.value)} />
+      <div className="watch-meta watch-metadata-editor-actions">
+        <div className="watch-actions">
+          <button className="btn" onClick={onCancel} disabled={busy}>Cancel</button>
+          <button className="btn primary" onClick={() => void save()} disabled={busy}>{busy ? 'Saving…' : 'Save metadata'}</button>
+        </div>
+      </div>
       {error ? <div className="notice error">{error}</div> : null}
-      <div className="field">
-        <label htmlFor="video-edit-title">Title</label>
-        <input id="video-edit-title" className="input" value={title} maxLength={200} onChange={(event) => setTitle(event.target.value)} />
+      <div className="watch-desc video-description-editor">
+        <div className="stats">{details}</div>
+        {video.path ? <div className="filepath" title={video.path}>{video.path}</div> : null}
+        <textarea id="video-edit-description" className="input" aria-label="Description" value={plot} maxLength={20000} placeholder="Add a description…" onChange={(event) => setPlot(event.target.value)} />
       </div>
-      <div className="field">
-        <label>Tags</label>
-        {allTags.length ? <div className="actor-select">
-          <button type="button" className="input actor-select-toggle" onClick={() => setTagPickerOpen((open) => !open)} aria-expanded={tagPickerOpen}>
-            <span>{selectedTags.length ? selectedTags.map((tag) => `#${tag.name}`).join(', ') : 'Choose tags'}</span><span aria-hidden="true">⌄</span>
-          </button>
-          {tagPickerOpen ? <div className="actor-select-menu">
-            <input className="input" autoFocus value={tagSearch} placeholder="Search tags" onChange={(event) => setTagSearch(event.target.value)} />
-            <div className="actor-select-options">{matchingTags.length ? matchingTags.map((tag) => <label key={tag.id} className="actor-option"><input type="checkbox" checked={tagIds.has(tag.id)} onChange={() => setTagIds((current) => { const next = new Set(current); if (next.has(tag.id)) next.delete(tag.id); else next.add(tag.id); return next; })} /><span>#{tag.name}</span></label>) : <div className="hint">No tags match the search.</div>}</div>
-          </div> : null}
-        </div> : <div className="hint">Create tags from the Tags menu first.</div>}
-      </div>
-      <div className="field">
-        <label>Producer</label>
-        {allProducers.length ? <div className="actor-select">
+      <section className="video-producers video-metadata-select-section" aria-label="Producers">
+        <div className="actor-select">
           <button type="button" className="input actor-select-toggle" onClick={() => setProducerPickerOpen((open) => !open)} aria-expanded={producerPickerOpen}>
             <span>{selectedProducer?.name ?? 'Choose a producer'}</span><span aria-hidden="true">⌄</span>
           </button>
           {producerPickerOpen ? <div className="actor-select-menu"><div className="actor-select-options"><label className="actor-option"><input type="radio" name="video-producer" checked={producerId === null} onChange={() => { setProducerId(null); setProducerPickerOpen(false); }} /><span>No producer</span></label>{allProducers.map((producer) => <label key={producer.id} className="actor-option"><input type="radio" name="video-producer" checked={producerId === producer.id} onChange={() => { setProducerId(producer.id); setProducerPickerOpen(false); }} /><span>{producer.name}</span></label>)}</div></div> : null}
-        </div> : <div className="hint">Create producers from the Producers menu first.</div>}
-      </div>
-      <div className="field">
-        <label>Actors</label>
-        {allActors.length ? <div className="actor-select">
+        </div>
+        {selectedProducer ? <div className="producer-row video-metadata-selection"><div className="producer-chip"><img src={urls.producerImage(selectedProducer.id, selectedProducer.imageVersion)} alt="" onError={(event) => { event.currentTarget.style.opacity = '0'; }} /><span>{selectedProducer.name}</span></div></div> : null}
+      </section>
+      <section className="video-actors video-metadata-select-section" aria-label="Actors">
+        <div className="actor-select">
           <button type="button" className="input actor-select-toggle" onClick={() => setActorPickerOpen((open) => !open)} aria-expanded={actorPickerOpen}>
             <span>{selectedActors.length ? selectedActors.map((actor) => actor.name).join(', ') : 'Choose actors'}</span><span aria-hidden="true">⌄</span>
           </button>
-          {actorPickerOpen ? <div className="actor-select-menu">
-            <input className="input" autoFocus value={actorSearch} placeholder="Search actors" onChange={(event) => setActorSearch(event.target.value)} />
-            <div className="actor-select-options">
-              {matchingActors.length ? matchingActors.map((actor) => <label key={actor.id} className="actor-option">
-                <input type="checkbox" checked={actorIds.has(actor.id)} onChange={() => setActorIds((current) => {
-                  const next = new Set(current); if (next.has(actor.id)) next.delete(actor.id); else next.add(actor.id); return next;
-                })} />
-                <span>{actor.name}</span>
-              </label>) : <div className="hint">No actors match the search.</div>}
-            </div>
-          </div> : null}
-        </div> : <div className="hint">Create actors from the Actors menu first.</div>}
-      </div>
-      <div className="field">
-        <label htmlFor="video-edit-description">Description</label>
-        <textarea id="video-edit-description" className="input channel-edit-plot" value={plot} maxLength={20000} onChange={(event) => setPlot(event.target.value)} />
-      </div>
-      <div className="field">
-        <label htmlFor="video-edit-aired">Release date</label>
-        <input id="video-edit-aired" className="input" type="date" value={aired} onChange={(event) => setAired(event.target.value)} />
-      </div>
-      <div className="field">
-        <label htmlFor="video-edit-source-url">Source link</label>
-        <input id="video-edit-source-url" className="input" type="url" value={sourceUrl} maxLength={2000} placeholder="https://…" onChange={(event) => setSourceUrl(event.target.value)} />
-      </div>
-      <div className="download-actions" style={{ justifyContent: 'flex-end', marginTop: 12 }}>
-        <button className="btn" onClick={onClose} disabled={busy}>Cancel</button>
-        <button className="btn primary" onClick={() => void save()} disabled={busy}>{busy ? 'Saving…' : 'Save metadata'}</button>
-      </div>
-    </Dialog>
+          {actorPickerOpen ? <div className="actor-select-menu"><input className="input" autoFocus value={actorSearch} placeholder="Search actors" onChange={(event) => setActorSearch(event.target.value)} /><div className="actor-select-options">{matchingActors.length ? matchingActors.map((actor) => <label key={actor.id} className="actor-option"><input type="checkbox" checked={actorIds.has(actor.id)} onChange={() => setActorIds((current) => { const next = new Set(current); if (next.has(actor.id)) next.delete(actor.id); else next.add(actor.id); return next; })} /><span>{actor.name}</span></label>) : <div className="hint">No actors match the search.</div>}</div></div> : null}
+        </div>
+        {selectedActors.length ? <div className="actor-row video-metadata-selection">{selectedActors.map((actor) => <div className="actor-chip" key={actor.id}><img src={urls.actorImage(actor.id, actor.imageVersion)} alt="" onError={(event) => { event.currentTarget.style.opacity = '0'; }} /><span>{actor.name}</span></div>)}</div> : null}
+      </section>
+      <section className="video-tags video-metadata-select-section" aria-label="Tags">
+        <div className="actor-select">
+          <button type="button" className="input actor-select-toggle" onClick={() => setTagPickerOpen((open) => !open)} aria-expanded={tagPickerOpen}>
+            <span>{selectedTags.length ? selectedTags.map((tag) => `#${tag.name}`).join(', ') : 'Choose tags'}</span><span aria-hidden="true">⌄</span>
+          </button>
+          {tagPickerOpen ? <div className="actor-select-menu"><input className="input" autoFocus value={tagSearch} placeholder="Search tags" onChange={(event) => setTagSearch(event.target.value)} /><div className="actor-select-options">{matchingTags.length ? matchingTags.map((tag) => <label key={tag.id} className="actor-option"><input type="checkbox" checked={tagIds.has(tag.id)} onChange={() => setTagIds((current) => { const next = new Set(current); if (next.has(tag.id)) next.delete(tag.id); else next.add(tag.id); return next; })} /><span>#{tag.name}</span></label>) : <div className="hint">No tags match the search.</div>}</div></div> : null}
+        </div>
+        {selectedTags.length ? <div className="tag-row video-metadata-selection">{selectedTags.map((tag) => <span className="tag-chip" key={tag.id}>#{tag.name}</span>)}</div> : null}
+      </section>
+    </>
   );
 }

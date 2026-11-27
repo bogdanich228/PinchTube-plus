@@ -175,6 +175,7 @@ export function registerLibraryRoutes(app: FastifyInstance): void {
       actorId: q.actor ? String(q.actor) : undefined,
       producerId: q.producer ? String(q.producer) : undefined,
       tagId: q.tag ? String(q.tag) : undefined,
+      untagged: q.untagged === '1',
       search: q.q ? String(q.q).slice(0, 200) : undefined,
       sort: parseSort(q.sort, settings.ui.defaultSort),
       watched: watchedFilter,

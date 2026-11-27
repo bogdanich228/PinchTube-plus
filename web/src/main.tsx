@@ -34,7 +34,7 @@ import { Playlists } from './pages/Playlists';
 import { Playlist } from './pages/Playlist';
 import { Downloads, DownloadsChannel } from './pages/Downloads';
 import { Actor, Actors } from './pages/Actors';
-import { Tag, Tags } from './pages/Tags';
+import { Tag, Tags, UntaggedVideos } from './pages/Tags';
 import { Account } from './pages/Account';
 import { Producer, Producers } from './pages/Producers';
 import { History } from './pages/History';
@@ -81,6 +81,7 @@ function Router() {
         <Route path="/producer/:id" element={<Producer />} />
         <Route path="/actor/:id" element={<Actor />} />
         <Route path="/tags" element={<Tags />} />
+        <Route path="/tags/untagged" element={<UntaggedVideos />} />
         <Route path="/tag/:id" element={<Tag />} />
         <Route path="/library" element={<Navigate to="/queue" replace />} />
         <Route path="/settings" element={<Settings />} />

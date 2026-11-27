@@ -1813,6 +1813,29 @@ textarea.input {
   color: var(--text-dim);
 }
 
+/* Edit mode keeps the watch-page hierarchy: title, controls, description,
+   then producers, actors and tags in their usual locations. */
+.watch-title-input { display: block; height: 42px; margin-bottom: 8px; }
+.watch-metadata-editor-actions .watch-actions { margin-left: auto; }
+.video-description-editor textarea.input {
+  display: block;
+  min-height: 104px;
+  height: 104px;
+  width: 100%;
+  resize: vertical;
+  line-height: 1.45;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  outline: 0;
+  color: inherit;
+  font: inherit;
+}
+.video-description-editor:focus-within { border-color: var(--accent); }
+.video-metadata-select-section .actor-select { max-width: 420px; }
+.video-metadata-selection { margin-top: 12px; }
+
 .upnext h2 {
   font-size: 15px;
   font-weight: 700;

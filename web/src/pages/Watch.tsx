@@ -26,7 +26,7 @@ import { QueuePanel } from '../components/QueuePanel';
 import { PlaylistPanel } from '../components/PlaylistPanel';
 import { SaveToPlaylist } from '../components/SaveToPlaylist';
 import { DownloadDialog } from '../components/DownloadDialog';
-import { VideoMetadataDialog } from '../components/VideoMetadataDialog';
+import { VideoMetadataEditor } from '../components/VideoMetadataDialog';
 import {
   getOffline,
   offlineSource,
@@ -425,6 +425,17 @@ export function Watch() {
           )}
         </div>
 
+        {metadataOpen && user?.isAdmin ? (
+          <VideoMetadataEditor
+            video={video}
+            actors={data.actors}
+            producers={data.producers}
+            tags={data.tags}
+            details={details}
+            onChanged={(updated, actors, producers, tags) => setData((current) => current ? { ...current, video: updated, actors, producers, tags } : current)}
+            onCancel={() => setMetadataOpen(false)}
+          />
+        ) : <>
         <h1 className="watch-title">{video.title}</h1>
 
         {/* Channel, then the action buttons */}
@@ -458,9 +469,9 @@ export function Watch() {
 
           <div className="watch-actions">
             {user?.isAdmin ? (
-              <button className="btn" onClick={() => setMetadataOpen(true)} title="Edit the PinchTube .nfo file">
+              <button className={metadataOpen ? 'btn btn-on' : 'btn'} onClick={() => setMetadataOpen((open) => !open)} title="Edit the PinchTube .nfo file" aria-expanded={metadataOpen}>
                 <IconEdit />
-                Edit metadata
+                {metadataOpen ? 'Close editor' : 'Edit metadata'}
               </button>
             ) : null}
             <button className="btn" onClick={() => void toggleWatched()}>
@@ -529,63 +540,64 @@ export function Watch() {
         </div>
 
         {/* Description box: technical details, file path (admins), description */}
-        <div className={expanded ? 'watch-desc' : 'watch-desc collapsed'}>
-          <div className="stats">{details}</div>
-          {/* Only administrators are sent the path at all. */}
-          {video.path ? (
-            <div className="filepath" title={video.path}>
-              {video.path}
+          <div className={expanded ? 'watch-desc' : 'watch-desc collapsed'}>
+            <div className="stats">{details}</div>
+            {/* Only administrators are sent the path at all. */}
+            {video.path ? (
+              <div className="filepath" title={video.path}>
+                {video.path}
+              </div>
+            ) : null}
+            <div className="text">
+              {video.plot
+                ? linkify(video.plot, {
+                    duration: video.duration,
+                    onSeek: (seconds) => playerRef.current?.seekTo(seconds),
+                  })
+                : 'No description.'}
             </div>
-          ) : null}
-          <div className="text">
-            {video.plot
-              ? linkify(video.plot, {
-                  duration: video.duration,
-                  onSeek: (seconds) => playerRef.current?.seekTo(seconds),
-                })
-              : 'No description.'}
-          </div>
-          {(video.plot?.length ?? 0) > 160 ? (
-            <button onClick={() => setExpanded((value) => !value)}>
-              {expanded ? 'Show less' : 'Show more'}
-            </button>
-          ) : null}
+            {(video.plot?.length ?? 0) > 160 ? (
+              <button onClick={() => setExpanded((value) => !value)}>
+                {expanded ? 'Show less' : 'Show more'}
+              </button>
+            ) : null}
         </div>
 
         {data.producers.length ? (
-          <section className="video-producers" aria-label="Producers">
-            <h2>Producers</h2>
-            <div className="producer-row">
-              {data.producers.map((producer) => (
-                <Link className="producer-chip" key={producer.id} to={`/producer/${producer.id}`}>
-                  <img src={urls.producerImage(producer.id, producer.imageVersion)} alt="" onError={(event) => { event.currentTarget.style.opacity = '0'; }} />
-                  <span>{producer.name}</span>
-                </Link>
-              ))}
-            </div>
-          </section>
+            <section className="video-producers" aria-label="Producers">
+              <h2>Producers</h2>
+              <div className="producer-row">
+                {data.producers.map((producer) => (
+                  <Link className="producer-chip" key={producer.id} to={`/producer/${producer.id}`}>
+                    <img src={urls.producerImage(producer.id, producer.imageVersion)} alt="" onError={(event) => { event.currentTarget.style.opacity = '0'; }} />
+                    <span>{producer.name}</span>
+                  </Link>
+                ))}
+              </div>
+            </section>
         ) : null}
 
         {data.actors.length ? (
-          <section className="video-actors" aria-label="Actors">
-            <h2>Actors</h2>
-            <div className="actor-row">
-              {data.actors.map((actor) => (
-                <Link className="actor-chip" key={actor.id} to={`/actor/${actor.id}`}>
-                  <img src={urls.actorImage(actor.id, actor.imageVersion)} alt="" onError={(event) => { event.currentTarget.style.opacity = '0'; }} />
-                  <span>{actor.name}</span>
-                </Link>
-              ))}
-            </div>
-          </section>
+            <section className="video-actors" aria-label="Actors">
+              <h2>Actors</h2>
+              <div className="actor-row">
+                {data.actors.map((actor) => (
+                  <Link className="actor-chip" key={actor.id} to={`/actor/${actor.id}`}>
+                    <img src={urls.actorImage(actor.id, actor.imageVersion)} alt="" onError={(event) => { event.currentTarget.style.opacity = '0'; }} />
+                    <span>{actor.name}</span>
+                  </Link>
+                ))}
+              </div>
+            </section>
         ) : null}
 
         {data.tags.length ? (
-          <section className="video-tags" aria-label="Tags">
-            <h2>Tags</h2>
-            <div className="tag-row">{data.tags.map((tag) => <Link className="tag-chip" key={tag.id} to={`/tag/${tag.id}`}>#{tag.name}</Link>)}</div>
-          </section>
+            <section className="video-tags" aria-label="Tags">
+              <h2>Tags</h2>
+              <div className="tag-row">{data.tags.map((tag) => <Link className="tag-chip" key={tag.id} to={`/tag/${tag.id}`}>#{tag.name}</Link>)}</div>
+            </section>
         ) : null}
+        </>}
 
         {/* Chapter list; clicking one jumps there */}
         {chapterList.length ? (
@@ -611,16 +623,6 @@ export function Watch() {
       </div>
 
       {saveOpen ? <SaveToPlaylist videoId={video.id} onClose={() => setSaveOpen(false)} /> : null}
-      {metadataOpen ? (
-        <VideoMetadataDialog
-          video={video}
-          actors={data.actors}
-          producers={data.producers}
-          tags={data.tags}
-          onChanged={(updated, actors, producers, tags) => setData((current) => current ? { ...current, video: updated, actors, producers, tags } : current)}
-          onClose={() => setMetadataOpen(false)}
-        />
-      ) : null}
       {downloadOpen && user ? (
         <DownloadDialog data={data} userId={user.id} saved={saved} onClose={() => setDownloadOpen(false)} />
       ) : null}
