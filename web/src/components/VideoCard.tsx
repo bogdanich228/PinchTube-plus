@@ -10,7 +10,7 @@
  * the queue instead of opening it.
  */
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { VideoDto } from '../lib/api';
 import { urls } from '../lib/api';
@@ -31,6 +31,10 @@ interface Props {
 /** A video's thumbnail, faded if watched (when that setting is on), with its badges. */
 export function Thumb({ video, width = 480 }: { video: VideoDto; width?: number }) {
   const [failed, setFailed] = useState(false);
+  const [previewing, setPreviewing] = useState(false);
+  const [previewReady, setPreviewReady] = useState(false);
+  const previewRef = useRef<HTMLVideoElement>(null);
+  const previewStart = useRef(0);
   const { settings, user } = useApp();
   const saved = useIsSaved(user?.id ?? null, video.id);
   const dimmed = video.progress.watched && settings?.appearance.dimWatched !== false;
@@ -39,8 +43,40 @@ export function Thumb({ video, width = 480 }: { video: VideoDto; width?: number 
       ? Math.min(100, (video.progress.position / video.duration) * 100)
       : 0;
 
+  // A short loop feels like YouTube's hover previews without asking the
+  // browser to download any video until the pointer is actually over a card.
+  const startPreview = () => {
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    setPreviewReady(false);
+    setPreviewing(true);
+  };
+
+  const stopPreview = () => {
+    previewRef.current?.pause();
+    setPreviewing(false);
+    setPreviewReady(false);
+  };
+
+  const playPreview = () => {
+    const player = previewRef.current;
+    if (!player) return;
+
+    // Avoid spoilers from the very first frame while leaving enough room for
+    // a six-second loop, including on short clips.
+    const duration = Number.isFinite(player.duration) ? player.duration : video.duration ?? 0;
+    previewStart.current = duration > 12 ? Math.min(duration * 0.1, duration - 6) : 0;
+    player.currentTime = previewStart.current;
+    void player.play().then(() => setPreviewReady(true)).catch(() => setPreviewing(false));
+  };
+
   return (
-    <div className={dimmed ? 'thumb watched-dim' : 'thumb'}>
+    <div
+      className={`${dimmed ? 'thumb watched-dim' : 'thumb'}${previewing ? ' previewing' : ''}${previewReady ? ' preview-ready' : ''}`}
+      onPointerEnter={(event) => {
+        if (event.pointerType === 'mouse') startPreview();
+      }}
+      onPointerLeave={stopPreview}
+    >
       {video.hasThumb && !failed ? (
         <img
           src={urls.videoThumb(video.id, width)}
@@ -56,6 +92,25 @@ export function Thumb({ video, width = 480 }: { video: VideoDto; width?: number 
           <IconFilm />
         </div>
       )}
+
+      {previewing ? (
+        <video
+          ref={previewRef}
+          className="thumb-preview"
+          src={urls.original(video.id)}
+          muted
+          playsInline
+          preload="metadata"
+          aria-hidden="true"
+          onLoadedMetadata={playPreview}
+          onTimeUpdate={(event) => {
+            if (event.currentTarget.currentTime >= previewStart.current + 6) {
+              event.currentTarget.currentTime = previewStart.current;
+            }
+          }}
+          onError={stopPreview}
+        />
+      ) : null}
 
       {video.duration ? <span className="badge-duration">{formatDuration(video.duration)}</span> : null}
 
