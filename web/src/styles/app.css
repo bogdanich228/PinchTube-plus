@@ -1833,6 +1833,15 @@ textarea.input {
   font: inherit;
 }
 .video-description-editor:focus-within { border-color: var(--accent); }
+.video-source-url {
+  display: grid;
+  gap: 6px;
+  margin-top: 14px;
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--text-dim);
+}
+.video-source-url .input { width: 100%; }
 .video-metadata-select-section .actor-select { max-width: 420px; }
 .video-metadata-selection { margin-top: 12px; }
 

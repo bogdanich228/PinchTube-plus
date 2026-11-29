@@ -70,6 +70,19 @@ export function VideoMetadataEditor({ video, actors, producers, tags, onChanged,
         <div className="stats">{details}</div>
         {video.path ? <div className="filepath" title={video.path}>{video.path}</div> : null}
         <textarea id="video-edit-description" className="input" aria-label="Description" value={plot} maxLength={20000} placeholder="Add a description…" onChange={(event) => setPlot(event.target.value)} />
+        <label className="video-source-url" htmlFor="video-edit-source-url">
+          <span>Source link</span>
+          <input
+            id="video-edit-source-url"
+            className="input"
+            type="url"
+            inputMode="url"
+            value={sourceUrl}
+            maxLength={2000}
+            placeholder="https://…"
+            onChange={(event) => setSourceUrl(event.target.value)}
+          />
+        </label>
       </div>
       <section className="video-producers video-metadata-select-section" aria-label="Producers">
         <div className="actor-select">
