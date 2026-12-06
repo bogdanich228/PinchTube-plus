@@ -1,0 +1,70 @@
+import { settingsFor } from '../settings/settings.service.js';
+import { mapVideo } from './video.mapper.js';
+import * as repository from './video.repository.js';
+import type { ActorDto, ProducerDto, QueryOptions, SortKey, TagDto, VideoDto, VideoRow, Viewer } from './video.types.js';
+
+export type { ActorDto, ProducerDto, QueryOptions, SortKey, TagDto, VideoDto, VideoRow, Viewer } from './video.types.js';
+export { mapVideo } from './video.mapper.js';
+
+export function channelScope(viewer: Viewer, column = 'v.channel_id'): string {
+  if (viewer.isAdmin || viewer.allChannels) return '1 = 1';
+  return `${column} IN (SELECT channel_id FROM user_channels WHERE user_id = @viewerId)`;
+}
+export function ownerSees(pl: string, owner: string, v: string): string {
+  return `(${owner}.is_admin = 1 OR ${owner}.all_channels = 1 OR ${v}.channel_id IN (SELECT channel_id FROM user_channels WHERE user_id = ${pl}.user_id))`;
+}
+export const GRANTED_VIDEOS = `SELECT gi.video_id FROM playlist_items gi JOIN playlists gp ON gp.id = gi.playlist_id JOIN users gu ON gu.id = gp.user_id JOIN videos gv ON gv.id = gi.video_id WHERE gp.strict = 0 AND gp.shared = 1 AND gp.user_id <> @viewerId AND ${ownerSees('gp', 'gu', 'gv')}`;
+export function videoScope(viewer: Viewer): string {
+  if (viewer.isAdmin || viewer.allChannels) return '1 = 1';
+  return `(${channelScope(viewer)} OR v.id IN (${GRANTED_VIDEOS}))`;
+}
+export function canSeeChannel(viewer: Viewer, channelId: string): boolean { return viewer.isAdmin || viewer.allChannels || repository.hasChannelAccess(viewer.id, channelId); }
+export function canSeeVideo(viewer: Viewer, videoId: string): boolean { return viewer.isAdmin || viewer.allChannels || repository.hasVideoAccess(videoId, viewer.id, videoScope(viewer)); }
+export function canSeeChannelArt(viewer: Viewer, channelId: string): boolean { return canSeeChannel(viewer, channelId) || repository.hasChannelArtworkAccess(channelId, viewer.id, GRANTED_VIDEOS); }
+
+function orderBy(sort: SortKey): string {
+  switch (sort) {
+    case 'date_asc': return 'v.aired ASC, v.title COLLATE NOCASE ASC';
+    case 'title_asc': return 'v.title COLLATE NOCASE ASC';
+    case 'title_desc': return 'v.title COLLATE NOCASE DESC';
+    case 'added_desc': return 'v.added_at DESC, v.aired DESC';
+    case 'added_asc': return 'v.added_at ASC, v.aired ASC';
+    case 'date_desc': default: return 'v.aired DESC, v.title COLLATE NOCASE ASC';
+  }
+}
+export function queryVideos(viewer: Viewer, options: QueryOptions): { items: VideoDto[]; total: number } {
+  const where: string[] = [channelScope(viewer)];
+  const params: Record<string, unknown> = { viewerId: viewer.id };
+  if (options.channelId) { where.push('v.channel_id = @channelId'); params.channelId = options.channelId; }
+  if (options.actorId) { where.push('v.id IN (SELECT video_id FROM video_actors WHERE actor_id = @actorId)'); params.actorId = options.actorId; }
+  if (options.producerId) { where.push('v.id IN (SELECT video_id FROM video_producers WHERE producer_id = @producerId)'); params.producerId = options.producerId; }
+  if (options.tagId) { where.push('v.id IN (SELECT video_id FROM video_tags WHERE tag_id = @tagId)'); params.tagId = options.tagId; }
+  if (options.untagged) where.push('NOT EXISTS (SELECT 1 FROM video_tags WHERE video_id = v.id)');
+  if (options.search && options.search.trim()) {
+    where.push("(v.title LIKE @search ESCAPE '\\' OR v.plot LIKE @search ESCAPE '\\' OR c.title LIKE @search ESCAPE '\\')");
+    params.search = `%${options.search.trim().replace(/[\\%_]/g, (ch) => '\\' + ch)}%`;
+  }
+  if (options.watched === 'watched') where.push('COALESCE(p.watched, 0) = 1');
+  if (options.watched === 'unwatched') where.push('COALESCE(p.watched, 0) = 0');
+  if (options.history) where.push('p.updated_at IS NOT NULL');
+  const whereSql = `WHERE ${where.join(' AND ')}`;
+  const limit = Math.min(200, Math.max(1, options.limit ?? settingsFor(viewer.id).ui.pageSize));
+  const offset = Math.max(0, options.offset ?? 0);
+  const total = repository.countVideoRows(whereSql, params);
+  const rows = repository.queryVideoRows(whereSql, params, options.history ? 'p.updated_at DESC' : orderBy(options.sort ?? 'date_desc'), limit, offset);
+  return { items: rows.map((row) => mapVideo(row, viewer)), total };
+}
+export function getVideo(viewer: Viewer, id: string): VideoRow | undefined { return repository.findVideo(id, viewer.id, videoScope(viewer)); }
+export function continueWatching(viewer: Viewer, limit: number): VideoDto[] {
+  const settings = settingsFor(viewer.id);
+  return repository.continueWatchingRows(videoScope(viewer), { minPosition: settings.playback.resumeThresholdSeconds, threshold: settings.playback.watchedThreshold, limit, viewerId: viewer.id }).map((row) => mapVideo(row, viewer));
+}
+export function recentlyAdded(viewer: Viewer, limit: number, hideWatched: boolean): VideoDto[] { return repository.recentlyAddedRows(channelScope(viewer), hideWatched, { limit, viewerId: viewer.id }).map((row) => mapVideo(row, viewer)); }
+export function rediscover(viewer: Viewer, limit: number): VideoDto[] { return repository.rediscoverRows(channelScope(viewer), { limit, viewerId: viewer.id }).map((row) => mapVideo(row, viewer)); }
+export function actorsForVideo(videoId: string): ActorDto[] { return repository.actorsForVideo(videoId); }
+export function producersForVideo(videoId: string): ProducerDto[] { return repository.producersForVideo(videoId); }
+export function tagsForVideo(videoId: string): TagDto[] { return repository.tagsForVideo(videoId); }
+export function saveProgress(userId: number, videoId: string, position: number, duration: number): void { const now = Date.now(); const watched = duration > 0 && position >= duration * settingsFor(userId).playback.watchedThreshold ? 1 : 0; repository.saveProgressRow({ userId, videoId, position, duration, watched, now, watchedAt: watched ? now : null }); }
+export function setWatched(userId: number, videoId: string, watched: boolean, duration: number | null): void { const now = Date.now(); repository.setWatchedRow({ userId, videoId, position: 0, duration: duration ?? 0, watched: watched ? 1 : 0, now, watchedAt: watched ? now : null }); }
+export function watchedTimes(userId: number): Map<string, number> { return new Map(repository.watchedProgressRows(userId).map((row) => [row.video_id, row.watched_at])); }
+export const getThumbnailSource = repository.thumbnailSource;

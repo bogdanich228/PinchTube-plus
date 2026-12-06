@@ -8,7 +8,7 @@
  * creates/loads the secret key used to sign login cookies.
  *
  * Settings changed from the web app are a different thing: those live in the
- * database and are handled by settings.ts.
+ * database and are handled by modules/settings.
  */
 
 import fs from 'node:fs';

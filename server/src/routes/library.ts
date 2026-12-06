@@ -13,22 +13,18 @@
  *   GET  /api/channels/:id          one channel
  *   GET  /api/stats                 library counts
  *   GET  /api/stats/sizes           disk use per channel and codec (admin)
- * The queries live in lib/videos.ts; access rules are applied there too.
+ * Video, catalog and library services own the queries and access rules.
  */
 
 import type { FastifyInstance } from 'fastify';
-import { db } from '../db.js';
-import { getSettings, settingsFor } from '../settings.js';
+import { settingsFor } from '../modules/settings/settings.service.js';
 import {
   canSeeChannel,
   actorsForVideo,
   producersForVideo,
   tagsForVideo,
   continueWatching,
-  getChannel,
   getVideo,
-  libraryStats,
-  listChannels,
   mapVideo,
   queryVideos,
   recentlyAdded,
@@ -36,21 +32,31 @@ import {
   saveProgress,
   watchedTimes,
   setWatched,
-  sizeBreakdown,
   type SortKey,
-} from '../lib/videos.js';
+} from '../modules/video/video.service.js';
+import { getChannel, listChannels, type ChannelDto } from '../modules/catalog/catalog.service.js';
+import { libraryStats, sizeBreakdown } from '../modules/library/library.service.js';
 import { AUDIO_RENDITION, allowOriginal, renditionsFor, shortSide } from '../media/renditions.js';
-import { infoNfoPath, refreshVideoMetadata } from '../library/scanner.js';
-import { readVideoNfo, writeVideoNfo } from '../library/nfo.js';
+import { updateVideoMetadata, type VideoMetadataBody } from '../modules/video/video-metadata.service.js';
 
 const SORTS: SortKey[] = ['date_desc', 'date_asc', 'title_asc', 'title_desc', 'added_desc', 'added_asc'];
-const MAX_TITLE_LENGTH = 200;
-const MAX_PLOT_LENGTH = 20_000;
+const SORT_SET: ReadonlySet<string> = new Set(SORTS);
+
+interface IdParams { id: string; }
+interface VideoListQuery { limit?: unknown; page?: unknown; history?: unknown; watched?: unknown; channel?: unknown; actor?: unknown; producer?: unknown; tag?: unknown; untagged?: unknown; q?: unknown; sort?: unknown; }
+interface ChannelListQuery { order?: unknown; }
+interface ProgressBody { position?: unknown; duration?: unknown; }
+interface WatchedBody { watched?: unknown; }
+interface WatchedTimesBody { ids?: unknown; }
 
 /** A sort from the address bar if it is a known one, else the user's default. */
 function parseSort(raw: unknown, fallback: SortKey): SortKey {
-  const value = String(raw ?? '');
-  return (SORTS.includes(value as SortKey) ? value : fallback) as SortKey;
+  const value = typeof raw === 'string' ? raw : '';
+  return isSortKey(value) ? value : fallback;
+}
+
+function isSortKey(value: string): value is SortKey {
+  return SORT_SET.has(value);
 }
 
 /**
@@ -60,14 +66,14 @@ function parseSort(raw: unknown, fallback: SortKey): SortKey {
  * its own without needing to be configured.
  */
 function orderChannelRows(
-  channels: { id: string }[],
+  channels: ChannelDto[],
   saved: { id: string; enabled: boolean; pinned?: boolean }[],
   includeHidden = false,
-): any[] {
+): ChannelDto[] {
   const byId = new Map(channels.map((channel) => [channel.id, channel]));
   const settingFor = new Map(saved.map((entry) => [entry.id, entry]));
 
-  const pinned: any[] = [];
+  const pinned: ChannelDto[] = [];
   for (const entry of saved) {
     if (!entry.pinned) continue;
     const channel = byId.get(entry.id);
@@ -93,7 +99,7 @@ export function registerLibraryRoutes(app: FastifyInstance): void {
   app.get('/api/home', async (request) => {
     const viewer = request.user!;
     const settings = settingsFor(viewer.id);
-    const rows: any[] = [];
+    const rows: unknown[] = [];
 
     for (const row of settings.home.rows) {
       if (!row.enabled) continue;
@@ -155,8 +161,8 @@ export function registerLibraryRoutes(app: FastifyInstance): void {
   });
 
   // A page of videos for the All videos, search and channel pages.
-  app.get('/api/videos', async (request) => {
-    const q = (request.query ?? {}) as any;
+  app.get<{ Querystring: VideoListQuery }>('/api/videos', async (request) => {
+    const q = request.query ?? {};
     const viewer = request.user!;
     const settings = settingsFor(viewer.id);
     const limit = Math.min(200, Math.max(1, parseInt(String(q.limit ?? settings.ui.pageSize), 10) || settings.ui.pageSize));
@@ -188,8 +194,8 @@ export function registerLibraryRoutes(app: FastifyInstance): void {
   });
 
   // Everything the watch page needs for one video.
-  app.get('/api/videos/:id', async (request, reply) => {
-    const { id } = request.params as any;
+  app.get<{ Params: IdParams }>('/api/videos/:id', async (request, reply) => {
+    const { id } = request.params;
     const viewer = request.user!;
     const row = getVideo(viewer, String(id));
     if (!row) return reply.code(404).send({ error: 'Video not found' });
@@ -255,87 +261,17 @@ export function registerLibraryRoutes(app: FastifyInstance): void {
   });
 
   // The administrator's editable copy, stored outside the read-only media mount.
-  app.put('/api/videos/:id/metadata', { config: { admin: true } }, async (request, reply) => {
-    const row = getVideo(request.user!, String((request.params as any).id));
-    if (!row) return reply.code(404).send({ error: 'Video not found' });
-    const body = (request.body ?? {}) as Record<string, unknown>;
-    const title = typeof body.title === 'string' ? body.title.trim() : '';
-    const plot = typeof body.plot === 'string' ? body.plot.trim() : '';
-    const airedText = typeof body.aired === 'string' ? body.aired.trim() : '';
-    const youtubeId = typeof body.youtubeId === 'string' ? body.youtubeId.trim() : '';
-    const sourceUrl = typeof body.sourceUrl === 'string' ? body.sourceUrl.trim() : '';
-    if (!title || title.length > MAX_TITLE_LENGTH) {
-      return reply.code(400).send({ error: `The title must be 1 to ${MAX_TITLE_LENGTH} characters` });
-    }
-    if (plot.length > MAX_PLOT_LENGTH) return reply.code(400).send({ error: `The description can be at most ${MAX_PLOT_LENGTH} characters` });
-    if (sourceUrl.length > 2_000) return reply.code(400).send({ error: 'The source link can be at most 2000 characters' });
-    if (sourceUrl) {
-      try {
-        const parsed = new URL(sourceUrl);
-        if (!['http:', 'https:'].includes(parsed.protocol)) throw new Error();
-      } catch { return reply.code(400).send({ error: 'Use a valid http or https source link' }); }
-    }
-    const aired = airedText ? Date.parse(`${airedText}T00:00:00Z`) : null;
-    if (airedText && !Number.isFinite(aired)) return reply.code(400).send({ error: 'Use a valid release date' });
-
-    let file: string;
-    try { file = infoNfoPath(getSettings().library.mediaPath, row.path); }
-    catch { return reply.code(400).send({ error: 'Video is outside the configured media folder' }); }
-    const previous = readVideoNfo(file);
-    const actorIds = Array.isArray(body.actorIds) ? body.actorIds.filter((id): id is string => typeof id === 'string') : [];
-    const uniqueActorIds = [...new Set(actorIds)].slice(0, 50);
-    const producerIds = Array.isArray(body.producerIds) ? body.producerIds.filter((id): id is string => typeof id === 'string') : [];
-    const uniqueProducerIds = [...new Set(producerIds)];
-    if (uniqueProducerIds.length > 1) return reply.code(400).send({ error: 'Only one producer can be selected' });
-    const tagIds = Array.isArray(body.tagIds) ? body.tagIds.filter((id): id is string => typeof id === 'string') : [];
-    const uniqueTagIds = [...new Set(tagIds)].slice(0, 50);
-    if (uniqueActorIds.length) {
-      const known = db.prepare(`SELECT id FROM actors WHERE id IN (${uniqueActorIds.map(() => '?').join(',')})`).all(...uniqueActorIds) as { id: string }[];
-      if (known.length !== uniqueActorIds.length) return reply.code(400).send({ error: 'One or more selected actors do not exist' });
-    }
-    if (uniqueProducerIds.length) {
-      const known = db.prepare(`SELECT id FROM producers WHERE id IN (${uniqueProducerIds.map(() => '?').join(',')})`).all(...uniqueProducerIds) as { id: string }[];
-      if (known.length !== uniqueProducerIds.length) return reply.code(400).send({ error: 'One or more selected producers do not exist' });
-    }
-    if (uniqueTagIds.length) {
-      const known = db.prepare(`SELECT id FROM tags WHERE id IN (${uniqueTagIds.map(() => '?').join(',')})`).all(...uniqueTagIds) as { id: string }[];
-      if (known.length !== uniqueTagIds.length) return reply.code(400).send({ error: 'One or more selected tags do not exist' });
-    }
-    writeVideoNfo(file, {
-      title,
-      plot: plot || null,
-      credits: previous?.credits ?? null,
-      aired,
-      showTitle: previous?.showTitle ?? null,
-      youtubeId: youtubeId || null,
-      sourceUrl: sourceUrl || null,
-      season: previous?.season ?? null,
-      episode: previous?.episode ?? null,
-      actorIds: uniqueActorIds,
-      producerIds: uniqueProducerIds,
-      tagIds: uniqueTagIds,
-    });
-    refreshVideoMetadata(row.id);
-    db.transaction(() => {
-      db.prepare('DELETE FROM video_actors WHERE video_id = ?').run(row.id);
-      const insert = db.prepare('INSERT INTO video_actors (video_id, actor_id, position) VALUES (?, ?, ?)');
-      uniqueActorIds.forEach((actorId, position) => insert.run(row.id, actorId, position));
-      db.prepare('DELETE FROM video_producers WHERE video_id = ?').run(row.id);
-      const insertProducer = db.prepare('INSERT INTO video_producers (video_id, producer_id, position) VALUES (?, ?, ?)');
-      uniqueProducerIds.forEach((producerId, position) => insertProducer.run(row.id, producerId, position));
-      db.prepare('DELETE FROM video_tags WHERE video_id = ?').run(row.id);
-      const insertTag = db.prepare('INSERT INTO video_tags (video_id, tag_id, position) VALUES (?, ?, ?)');
-      uniqueTagIds.forEach((tagId, position) => insertTag.run(row.id, tagId, position));
-    })();
-    const updated = getVideo(request.user!, row.id);
-    return { video: mapVideo(updated!, request.user!), actors: actorsForVideo(row.id), producers: producersForVideo(row.id), tags: tagsForVideo(row.id) };
+  app.put<{ Params: IdParams; Body: VideoMetadataBody }>('/api/videos/:id/metadata', { config: { admin: true } }, async (request, reply) => {
+    const result = updateVideoMetadata(request.user!, request.params.id, request.body ?? {});
+    if ('error' in result) return reply.code(result.error === 'Video not found' ? 404 : 400).send(result);
+    return result;
   });
 
   // Sent by the player every few seconds while playing, and when leaving the page.
-  app.post('/api/videos/:id/progress', async (request, reply) => {
-    const { id } = request.params as any;
-    const body = (request.body ?? {}) as any;
-    const row = getVideo(request.user!, String(id));
+  app.post<{ Params: IdParams; Body: ProgressBody }>('/api/videos/:id/progress', async (request, reply) => {
+    const { id } = request.params;
+    const body = request.body ?? {};
+    const row = getVideo(request.user!, id);
     if (!row) return reply.code(404).send({ error: 'Video not found' });
 
     const finite = (value: unknown) => (Number.isFinite(Number(value)) ? Number(value) : 0);
@@ -346,9 +282,9 @@ export function registerLibraryRoutes(app: FastifyInstance): void {
   });
 
   // Tells the web app which of its downloads have been watched since it saved
-  // them, for the "delete downloads once watched" setting (web/src/lib/offline.ts).
-  app.post('/api/videos/watched-times', async (request) => {
-    const ids = (request.body as any)?.ids;
+  // them, for the "delete downloads once watched" setting (features/downloads/offline.ts).
+  app.post<{ Body: WatchedTimesBody }>('/api/videos/watched-times', async (request) => {
+    const ids = request.body?.ids;
     const times = watchedTimes(request.user!.id);
     const items: Record<string, number> = {};
     if (Array.isArray(ids)) {
@@ -361,10 +297,10 @@ export function registerLibraryRoutes(app: FastifyInstance): void {
   });
 
   // The "Mark as watched / unwatched" menu items.
-  app.post('/api/videos/:id/watched', async (request, reply) => {
-    const { id } = request.params as any;
-    const body = (request.body ?? {}) as any;
-    const row = getVideo(request.user!, String(id));
+  app.post<{ Params: IdParams; Body: WatchedBody }>('/api/videos/:id/watched', async (request, reply) => {
+    const { id } = request.params;
+    const body = request.body ?? {};
+    const row = getVideo(request.user!, id);
     if (!row) return reply.code(404).send({ error: 'Video not found' });
 
     setWatched(request.user!.id, row.id, body.watched !== false, row.duration);
@@ -372,16 +308,16 @@ export function registerLibraryRoutes(app: FastifyInstance): void {
   });
 
   // The Channels page.
-  app.get('/api/channels', async (request) => {
-    const q = (request.query ?? {}) as any;
+  app.get<{ Querystring: ChannelListQuery }>('/api/channels', async (request) => {
+    const q = request.query ?? {};
     const order = q.order === 'recent' ? 'recent' : 'name';
     return { items: listChannels(request.user!, order) };
   });
 
   // One channel's header (its videos come from /api/videos?channel=…).
-  app.get('/api/channels/:id', async (request, reply) => {
-    const { id } = request.params as any;
-    const channel = getChannel(request.user!, String(id));
+  app.get<{ Params: IdParams }>('/api/channels/:id', async (request, reply) => {
+    const { id } = request.params;
+    const channel = getChannel(request.user!, id);
     if (!channel) return reply.code(404).send({ error: 'Channel not found' });
     return { channel };
   });

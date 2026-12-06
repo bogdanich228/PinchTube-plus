@@ -4,7 +4,7 @@
  * A service worker is a small script the browser runs alongside the site.
  * This one keeps a copy of the app's own files so the app opens quickly
  * (and shows its shell even when offline). It never stores API replies,
- * videos or artwork. Registered by web/src/main.tsx, which browsers only
+ * videos or artwork. Registered by web/src/app/main.tsx, which browsers only
  * allow over HTTPS. Raise the CACHE number when the caching rules change, so
  * the old copy is thrown away.
  */

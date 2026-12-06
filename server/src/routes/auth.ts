@@ -14,13 +14,13 @@
  *   POST /api/auth/2fa/disable     turn it off (needs the password)
  *   POST /api/auth/2fa/recovery    new recovery codes (needs the password)
  * Every guess is throttled per address and per account. The building blocks
- * are in auth.ts and totp.ts; the web side is pages/AuthPage.tsx and
- * components/TwoFactorPanel.tsx.
+ * are in auth.ts and totp.ts; the web side is features/auth/AuthPage.tsx and
+ * features/auth/TwoFactorPanel.tsx.
  */
 
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import QRCode from 'qrcode';
-import { db } from '../db.js';
+import * as authRepository from '../modules/auth/auth.repository.js';
 import {
   burnPasswordCheck,
   changePassword,
@@ -49,6 +49,21 @@ import {
   otpauthUrl,
   verifyTotp,
 } from '../totp.js';
+
+type JsonObject = Record<string, unknown>;
+
+function parseJsonObject(value: unknown): JsonObject {
+  return typeof value === 'object' && value !== null && !Array.isArray(value) ? value : {};
+}
+
+function parseRecoveryCodes(value: string | null): string[] {
+  try {
+    const parsed: unknown = JSON.parse(value ?? '[]');
+    return Array.isArray(parsed) ? parsed.filter((code): code is string => typeof code === 'string') : [];
+  } catch {
+    return [];
+  }
+}
 
 // ---- rules and helpers ------------------------------------------------------
 
@@ -134,22 +149,14 @@ function checkSecondFactor(userId: number, code: string): boolean {
 
   const step = verifyTotp(row.totp_secret, code, row.totp_last_step);
   if (step !== null) {
-    db.prepare('UPDATE users SET totp_last_step = ? WHERE id = ?').run(step, userId);
+    authRepository.saveTotpStep(userId, step);
     return true;
   }
 
-  let hashes: string[] = [];
-  try {
-    hashes = JSON.parse(row.totp_recovery ?? '[]');
-  } catch {
-    hashes = [];
-  }
+  const hashes = parseRecoveryCodes(row.totp_recovery);
   const hash = hashRecoveryCode(code);
   if (code.replace(/[^0-9a-z]/gi, '').length === 12 && hashes.includes(hash)) {
-    db.prepare('UPDATE users SET totp_recovery = ? WHERE id = ?').run(
-      JSON.stringify(hashes.filter((h) => h !== hash)),
-      userId,
-    );
+    authRepository.saveRecoveryCodes(userId, JSON.stringify(hashes.filter((h) => h !== hash)));
     return true;
   }
   return false;
@@ -166,7 +173,7 @@ export function registerAuthRoutes(app: FastifyInstance): void {
   }));
 
   // First run only: create the administrator, proving access to the server log with the setup code.
-  app.post('/api/auth/setup', { config: { public: true } }, async (request, reply) => {
+  app.post<{ Body: unknown }>('/api/auth/setup', { config: { public: true } }, async (request, reply) => {
     if (!setupRequired()) {
       return reply.code(409).send({ error: 'An account already exists' });
     }
@@ -174,7 +181,7 @@ export function registerAuthRoutes(app: FastifyInstance): void {
     const blockedFor = ipThrottle.blockedFor(throttleKey);
     if (blockedFor > 0) return tooMany(reply, blockedFor);
 
-    const body = (request.body ?? {}) as any;
+    const body = parseJsonObject(request.body);
     if (!checkSetupCode(body.setupCode)) {
       ipThrottle.fail(throttleKey);
       return reply.code(403).send({
@@ -191,8 +198,8 @@ export function registerAuthRoutes(app: FastifyInstance): void {
   });
 
   // Sign in with username and password.
-  app.post('/api/auth/login', { config: { public: true } }, async (request, reply) => {
-    const body = (request.body ?? {}) as any;
+  app.post<{ Body: unknown }>('/api/auth/login', { config: { public: true } }, async (request, reply) => {
+    const body = parseJsonObject(request.body);
     const username = typeof body.username === 'string' ? body.username.trim().slice(0, 64) : '';
     const password = typeof body.password === 'string' ? body.password.slice(0, MAX_PASSWORD_LENGTH) : '';
 
@@ -225,13 +232,13 @@ export function registerAuthRoutes(app: FastifyInstance): void {
   });
 
   // Second step of sign-in: the ticket from the password step plus a code.
-  app.post('/api/auth/login/2fa', { config: { public: true } }, async (request, reply) => {
-    const body = (request.body ?? {}) as any;
+  app.post<{ Body: unknown }>('/api/auth/login/2fa', { config: { public: true } }, async (request, reply) => {
+    const body = parseJsonObject(request.body);
     const ipKey = request.ip || 'unknown';
     const blockedFor = ipThrottle.blockedFor(ipKey);
     if (blockedFor > 0) return tooMany(reply, blockedFor);
 
-    const userId = useTwoFactorTicket(body.ticket);
+    const userId = useTwoFactorTicket(typeof body.ticket === 'string' ? body.ticket : '');
     if (!userId) {
       return reply.code(401).send({ error: 'That sign-in took too long or had too many tries. Start again.', restart: true });
     }
@@ -246,7 +253,7 @@ export function registerAuthRoutes(app: FastifyInstance): void {
       return reply.code(401).send({ error: 'That code is not right' });
     }
 
-    spendTwoFactorTicket(body.ticket);
+    spendTwoFactorTicket(typeof body.ticket === 'string' ? body.ticket : '');
     ipThrottle.succeed(ipKey);
     userThrottle.succeed(userKey);
     signIn(request, reply, userId);
@@ -262,9 +269,9 @@ export function registerAuthRoutes(app: FastifyInstance): void {
   });
 
   // Change your own password (needs the current one).
-  app.post('/api/auth/password', async (request, reply) => {
+  app.post<{ Body: unknown }>('/api/auth/password', async (request, reply) => {
     const user = request.user!;
-    const body = (request.body ?? {}) as any;
+    const body = parseJsonObject(request.body);
     const next = body.next;
 
     const existing = getUserRow(user.id);
@@ -293,16 +300,16 @@ export function registerAuthRoutes(app: FastifyInstance): void {
     if (row.totp_enabled) return reply.code(409).send({ error: 'Two-factor sign-in is already on' });
 
     const secret = generateSecret();
-    db.prepare('UPDATE users SET totp_secret = ?, totp_last_step = NULL WHERE id = ?').run(secret, user.id);
+    authRepository.saveTotpSecret(user.id, secret);
     const url = otpauthUrl(secret, user.username, ISSUER);
     const qr = await QRCode.toDataURL(url, { margin: 1, width: 240, errorCorrectionLevel: 'M' });
     return { secret, url, qr };
   });
 
   // Finishes enrolment once the app shows the right code; returns the recovery codes, shown once.
-  app.post('/api/auth/2fa/enable', async (request, reply) => {
+  app.post<{ Body: unknown }>('/api/auth/2fa/enable', async (request, reply) => {
     const user = request.user!;
-    const body = (request.body ?? {}) as any;
+    const body = parseJsonObject(request.body);
     const row = getUserRow(user.id)!;
     if (row.totp_enabled) return reply.code(409).send({ error: 'Two-factor sign-in is already on' });
     if (!row.totp_secret) return reply.code(400).send({ error: 'Start the set-up first' });
@@ -313,52 +320,40 @@ export function registerAuthRoutes(app: FastifyInstance): void {
     }
 
     const codes = generateRecoveryCodes();
-    db.prepare(
-      'UPDATE users SET totp_enabled = 1, totp_last_step = ?, totp_recovery = ? WHERE id = ?',
-    ).run(step, JSON.stringify(codes.map(hashRecoveryCode)), user.id);
+    authRepository.enableTotp(user.id, step, JSON.stringify(codes.map(hashRecoveryCode)));
     request.log.info(`"${user.username}" turned on two-factor sign-in`);
     return { ok: true, recoveryCodes: codes };
   });
 
   /** Turning it off needs the password, so a borrowed unlocked phone is not enough. */
-  app.post('/api/auth/2fa/disable', async (request, reply) => {
+  app.post<{ Body: unknown }>('/api/auth/2fa/disable', async (request, reply) => {
     const user = request.user!;
-    const body = (request.body ?? {}) as any;
+    const body = parseJsonObject(request.body);
     const row = getUserRow(user.id)!;
     const refused = confirmPassword(reply, row, body.password);
     if (refused) return refused;
-    db.prepare(
-      'UPDATE users SET totp_enabled = 0, totp_secret = NULL, totp_recovery = NULL, totp_last_step = NULL WHERE id = ?',
-    ).run(user.id);
+    authRepository.disableTotp(user.id);
     request.log.info(`"${user.username}" turned off two-factor sign-in`);
     return { ok: true };
   });
 
   // A fresh set of recovery codes, replacing the old ones.
-  app.post('/api/auth/2fa/recovery', async (request, reply) => {
+  app.post<{ Body: unknown }>('/api/auth/2fa/recovery', async (request, reply) => {
     const user = request.user!;
-    const body = (request.body ?? {}) as any;
+    const body = parseJsonObject(request.body);
     const row = getUserRow(user.id)!;
     if (!row.totp_enabled) return reply.code(400).send({ error: 'Two-factor sign-in is off' });
     const refused = confirmPassword(reply, row, body.password);
     if (refused) return refused;
     const codes = generateRecoveryCodes();
-    db.prepare('UPDATE users SET totp_recovery = ? WHERE id = ?').run(
-      JSON.stringify(codes.map(hashRecoveryCode)),
-      user.id,
-    );
+    authRepository.saveRecoveryCodes(user.id, JSON.stringify(codes.map(hashRecoveryCode)));
     return { recoveryCodes: codes };
   });
 
   // Whether 2FA is on, for the account section of Settings.
   app.get('/api/auth/2fa', async (request) => {
     const row = getUserRow(request.user!.id)!;
-    let remaining = 0;
-    try {
-      remaining = (JSON.parse(row.totp_recovery ?? '[]') as string[]).length;
-    } catch {
-      remaining = 0;
-    }
+    const remaining = parseRecoveryCodes(row.totp_recovery).length;
     return { enabled: row.totp_enabled === 1, recoveryCodesLeft: row.totp_enabled ? remaining : 0 };
   });
 }

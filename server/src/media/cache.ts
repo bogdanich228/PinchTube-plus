@@ -9,13 +9,13 @@
  * once after an upgrade that changes how segments are made. The resized
  * image cache (images.ts, poster.ts) can be emptied from here too.
  *
- * transcoder.ts calls evictCache() after each job, and regularly while running.
+ * modules/transcode calls evictCache() after each job, and regularly while running.
  */
 
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 import { paths } from '../config.js';
-import { getSettings } from '../settings.js';
+import { getSettings } from '../modules/settings/settings.service.js';
 
 /** One quality of one video in the cache. */
 export interface CacheEntry {

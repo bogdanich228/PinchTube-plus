@@ -7,15 +7,15 @@
  * whenever it refreshes a source. Instead they are kept here, in the database
  * and in a folder inside /config, and take priority over what is on disk.
  *
- * library/scanner.ts applies them whenever it records a channel, so everything
+ * modules/library/scanner/scan-runner.ts applies them whenever it records a channel, so everything
  * that reads the channels table sees the edited values without knowing about
  * this file. routes/channels.ts is the API for changing them.
  */
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { db } from '../db.js';
 import { paths } from '../config.js';
+import * as repository from '../modules/catalog/channel-edits.repository.js';
 
 export type ChannelArtKind = 'poster' | 'banner' | 'fanart';
 
@@ -34,9 +34,7 @@ function artFile(channelId: string, kind: ChannelArtKind): string {
 
 /** A channel's edited title and description. */
 export function channelEdit(channelId: string): ChannelEdit {
-  const row = db.prepare('SELECT title, plot FROM channel_edits WHERE channel_id = ?').get(channelId) as
-    | ChannelEdit
-    | undefined;
+  const row = repository.find(channelId);
   return row ?? { title: null, plot: null };
 }
 
@@ -60,14 +58,7 @@ export function editSummary(channelId: string): Record<'title' | 'plot' | Channe
 
 /** Writes a channel's edit row; `artVersion` changes the address of its images so browsers refetch them. */
 function saveRow(channelId: string, edit: ChannelEdit, artVersion?: number): void {
-  db.prepare(
-    `INSERT INTO channel_edits (channel_id, title, plot, art_version)
-     VALUES (@channelId, @title, @plot, COALESCE(@artVersion, 0))
-     ON CONFLICT(channel_id) DO UPDATE SET
-       title = excluded.title,
-       plot = excluded.plot,
-       art_version = COALESCE(@artVersion, channel_edits.art_version)`,
-  ).run({ channelId, title: edit.title, plot: edit.plot, artVersion: artVersion ?? null });
+  repository.save(channelId, edit, artVersion);
 }
 
 /** Changes the title and/or description; null puts one back to what is in the channel's folder. */

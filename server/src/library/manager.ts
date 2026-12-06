@@ -1,7 +1,7 @@
 /*
  * manager.ts — decides when the library gets scanned.
  *
- * scanner.ts does the actual scanning; this file decides when to run it:
+ * modules/library/scanner/scan-runner.ts does the actual scanning; this file decides when to run it:
  *   - at startup (called from index.ts)
  *   - on a timer, every "scan interval" minutes from the library settings
  *   - when the media folder changes: a filesystem watcher (chokidar) spots
@@ -14,8 +14,9 @@
 
 import path from 'node:path';
 import { watch, type FSWatcher } from 'chokidar';
-import { getSettings } from '../settings.js';
-import { runScan, scanState } from './scanner.js';
+import { getSettings } from '../modules/settings/settings.service.js';
+import { runScan } from '../modules/library/scanner/scan-runner.js';
+import { scanState } from '../modules/library/scanner/scan-state.js';
 
 /** How long the folder must be quiet before a scan starts. */
 const WATCH_DEBOUNCE_MS = 20_000;
@@ -31,9 +32,10 @@ let debounceTimer: NodeJS.Timeout | null = null;
 let currentKey = '';
 /** A full scan asked for while another scan was running, still owed. */
 let fullOwed = false;
-let log: { info: (msg: string) => void; warn: (msg: string) => void } = {
+let log: { info: (msg: string) => void; warn: (msg: string) => void; error: (msg: string) => void } = {
   info: () => {},
   warn: () => {},
+  error: () => {},
 };
 
 /** index.ts hands over the server's logger. */
@@ -64,7 +66,15 @@ export async function triggerScan(reason: string, full = false): Promise<void> {
     return;
   }
   log.info(`Library scan started (${reason}${full ? ', full' : ''})`);
-  const state = await runScan({ full });
+  let state: typeof scanState;
+  try {
+    state = await runScan({ full });
+  } catch (error: unknown) {
+    // runScan normally records operational failures in scanState. Keep this
+    // guard for programming or infrastructure failures outside that boundary.
+    log.error(`Library scan crashed (${reason}): ${error instanceof Error ? error.message : String(error)}`);
+    return;
+  }
   if (state.error) {
     log.warn(`Library scan failed: ${state.error}`);
   } else {
@@ -123,6 +133,8 @@ export function applyLibrarySettings(): void {
     } catch (err) {
       log.warn(`Could not start filesystem watcher: ${String(err)}`);
     }
+  }).catch((error: unknown) => {
+    log.error(`Could not reconfigure filesystem watcher: ${error instanceof Error ? error.message : String(error)}`);
   });
 }
 
@@ -133,8 +145,8 @@ export async function stopWatcher(): Promise<void> {
   watcher = null;
   try {
     await w.close();
-  } catch {
-    /* already gone */
+  } catch (error: unknown) {
+    log.warn(`Could not stop filesystem watcher: ${error instanceof Error ? error.message : String(error)}`);
   }
 }
 

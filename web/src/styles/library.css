@@ -1,0 +1,371 @@
+.card {
+  display: block;
+  min-width: 0;
+}
+
+.thumb {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  border-radius: var(--radius);
+  overflow: hidden;
+  background: var(--surface-2);
+}
+
+.thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.35s cubic-bezier(0.2, 0.7, 0.3, 1), opacity 0.2s, filter 0.2s;
+}
+
+/* Mounted only while a mouse is over the card, so a page full of thumbnails
+   never turns into a page full of streaming video requests. */
+.thumb-preview {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+
+.thumb.preview-ready .thumb-preview {
+  opacity: 1;
+}
+
+.thumb.watched-dim img {
+  opacity: 0.42;
+  filter: grayscale(0.4);
+}
+
+.card:hover .thumb.watched-dim img {
+  opacity: 0.72;
+  filter: grayscale(0.15);
+}
+
+.card:hover .thumb img {
+  transform: scale(1.04);
+}
+
+.card:hover .thumb-preview {
+  transform: scale(1.04);
+}
+
+/* Keep the image out of the way even when the watched-card hover rule applies. */
+.thumb.preview-ready img,
+.card:hover .thumb.preview-ready img {
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .thumb-preview {
+    display: none;
+  }
+}
+
+.thumb-fallback {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--text-faint);
+}
+
+.thumb-fallback svg {
+  width: 36px;
+  height: 36px;
+  fill: currentColor;
+  opacity: 0.5;
+}
+
+.badge-duration {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  background: rgba(0, 0, 0, 0.82);
+  color: #fff;
+  font-size: 11.5px;
+  font-weight: 650;
+  padding: 2px 5px;
+  border-radius: 5px;
+  letter-spacing: 0.01em;
+  font-variant-numeric: tabular-nums;
+}
+
+.badge-watched {
+  position: absolute;
+  left: 6px;
+  top: 6px;
+  background: rgba(0, 0, 0, 0.82);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 650;
+  padding: 2px 7px;
+  border-radius: 999px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.badge-watched svg {
+  width: 11px;
+  height: 11px;
+  fill: currentColor;
+}
+
+/* A video in the browser cache. Moves down while "Add" sits in the same corner. */
+.badge-downloaded {
+  position: absolute;
+  right: 6px;
+  top: 6px;
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.82);
+  color: #fff;
+  display: grid;
+  place-items: center;
+}
+
+.badge-downloaded svg {
+  width: 14px;
+  height: 14px;
+  fill: currentColor;
+}
+
+.card.queueing .badge-downloaded {
+  top: 36px;
+}
+
+.progress-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 4px;
+  background: rgba(255, 255, 255, 0.32);
+}
+
+.progress-bar span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+
+.card-body {
+  display: flex;
+  gap: 10px;
+  padding: 9px 2px 0;
+}
+
+.card-avatar {
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  object-fit: cover;
+  background: var(--surface-2);
+  flex-shrink: 0;
+}
+
+.card-text {
+  min-width: 0;
+  flex: 1;
+}
+
+.card-title {
+  font-size: 14px;
+  font-weight: 620;
+  line-height: 1.32;
+  margin: 0 0 3px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+.card-meta {
+  font-size: 12.5px;
+  color: var(--text-dim);
+  line-height: 1.35;
+}
+
+.card-meta a:hover {
+  color: var(--text);
+}
+
+/* channel card ------------------------------------------------------------- */
+/* Compact list — used by .channel-list always, and by .channel-auto on phones. */
+.channel-list,
+.channel-auto {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.channel-list .channel-card,
+.channel-auto .channel-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 12px;
+  text-align: left;
+}
+
+.channel-list .channel-card:hover,
+.channel-auto .channel-card:hover {
+  transform: none;
+}
+
+.channel-list .avatar-lg,
+.channel-auto .avatar-lg {
+  width: 42px;
+  height: 42px;
+  margin: 0;
+  flex-shrink: 0;
+}
+
+.channel-card-body {
+  min-width: 0;
+  flex: 1;
+}
+
+.channel-card .new {
+  color: var(--accent);
+  font-weight: 650;
+}
+
+/* Poster grid */
+.channel-grid {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+}
+
+@media (min-width: 700px) {
+  .channel-auto {
+    display: grid;
+    gap: 14px;
+    grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  }
+
+  .channel-auto .channel-card {
+    display: block;
+    padding: 18px 14px;
+    text-align: center;
+  }
+
+  .channel-auto .channel-card:hover {
+    transform: translateY(-2px);
+  }
+
+  .channel-auto .avatar-lg {
+    width: 76px;
+    height: 76px;
+    margin: 0 auto 10px;
+  }
+}
+
+.channel-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 18px 14px;
+  text-align: center;
+  transition: transform 0.18s, border-color 0.18s, background 0.18s;
+}
+
+.channel-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--surface-3);
+  background: var(--surface-2);
+}
+
+.channel-card .avatar-lg {
+  width: 76px;
+  height: 76px;
+  border-radius: 999px;
+  object-fit: cover;
+  margin: 0 auto 10px;
+  background: var(--surface-2);
+}
+
+.channel-card h3 {
+  font-size: 14px;
+  font-weight: 650;
+  margin: 0 0 3px;
+  overflow-wrap: anywhere;
+}
+
+.channel-card p {
+  font-size: 12px;
+  color: var(--text-dim);
+  margin: 0;
+}
+
+/* channel header ----------------------------------------------------------- */
+.channel-hero {
+  border-radius: var(--radius);
+  overflow: hidden;
+  margin-bottom: 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+
+.channel-hero-banner {
+  aspect-ratio: 6 / 1;
+  min-height: 90px;
+  background: var(--surface-2);
+  object-fit: cover;
+  width: 100%;
+}
+
+.channel-hero-body {
+  display: flex;
+  gap: 14px;
+  padding: 14px;
+  align-items: flex-start;
+}
+
+.channel-hero-body .grow {
+  flex: 1;
+}
+
+.channel-hero-body .avatar-lg {
+  width: 68px;
+  height: 68px;
+  border-radius: 999px;
+  object-fit: cover;
+  background: var(--surface-2);
+  flex-shrink: 0;
+}
+
+.channel-hero h1 {
+  font-size: 20px;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+  margin: 0 0 4px;
+}
+
+.channel-hero .sub {
+  font-size: 13px;
+  color: var(--text-dim);
+  margin-bottom: 6px;
+}
+
+.channel-plot {
+  font-size: 13.5px;
+  color: var(--text-dim);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.clamp-3 {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* toolbar ------------------------------------------------------------------ */

@@ -1,0 +1,138 @@
+/* ------------------------------------------------------------------ player */
+.player {
+  position: relative;
+  width: 100%;
+  background: #000;
+  border-radius: var(--radius);
+  overflow: hidden;
+  aspect-ratio: 16 / 9;
+  touch-action: manipulation;
+  user-select: none;
+}
+
+.player.fullscreen {
+  border-radius: 0;
+  aspect-ratio: auto;
+  width: 100vw;
+  height: 100dvh;
+}
+
+/* In fullscreen a vertical swipe is a volume/brightness gesture, not a scroll. */
+.player.fullscreen {
+  touch-action: none;
+}
+
+.sponsor-skip {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 74px;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+  z-index: 6;
+}
+
+.sponsor-skip button {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 16px;
+  border-radius: 999px;
+  background: rgba(20, 20, 24, 0.86);
+  border: 1px solid color-mix(in srgb, var(--sponsor) 70%, transparent);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 650;
+  backdrop-filter: blur(6px);
+  animation: sponsor-in 0.18s ease-out;
+}
+
+.sponsor-skip button:hover {
+  background: rgba(40, 40, 46, 0.92);
+}
+
+.sponsor-skip svg {
+  width: 17px;
+  height: 17px;
+  fill: var(--sponsor);
+}
+
+.sponsor-skip .sponsor-undo {
+  color: var(--sponsor);
+}
+
+@keyframes sponsor-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+/* Swipe readout: a slim white bar with its icon on top, on the side swiped. */
+.gesture-hud {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 10px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+  z-index: 7;
+}
+
+.gesture-hud.left {
+  left: 9%;
+}
+
+.gesture-hud.right {
+  right: 9%;
+}
+
+.gesture-icon svg {
+  width: 20px;
+  height: 20px;
+  fill: #fff;
+}
+
+.gesture-bar {
+  position: relative;
+  width: 5px;
+  height: min(140px, 34vh);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.3);
+  overflow: hidden;
+}
+
+.gesture-fill {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: #fff;
+  border-radius: 999px;
+}
+
+.player.hide-cursor,
+.player.hide-cursor * {
+  cursor: none !important;
+}
+
+@media (max-width: 899px) {
+  .player-sticky {
+    margin: 0;
+  }
+}
+
+.player video {
+  width: 100%;
+  height: 100%;
+  display: block;
+  background: #000;
+}
+

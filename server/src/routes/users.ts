@@ -7,67 +7,27 @@
  *                            access, reset two-factor, or sign out everywhere
  *   DELETE /api/users/:id    delete an account and everything that is theirs
  * Used by the Users section of the Settings page
- * (web/src/components/UsersPanel.tsx). Username and password rules are
+ * (web/src/features/auth/UsersPanel.tsx). Username and password rules are
  * shared with routes/auth.ts; the account basics are in auth.ts.
  */
 
 import type { FastifyInstance } from 'fastify';
-import { db } from '../db.js';
 import { adminCount, changePassword, createUser, destroyUserSessions, findUserRow, getUserRow } from '../auth.js';
-import { forgetUserSettings } from '../settings.js';
-import { allChannelNames } from '../lib/videos.js';
+import { forgetUserSettings } from '../modules/settings/settings.service.js';
+import { allChannelNames } from '../modules/catalog/catalog.service.js';
+import { deleteUserData, listUsers, restrictNewUser, updateUserData } from '../modules/user/user.service.js';
 import { passwordProblem, usernameProblem } from './auth.js';
 
-/** What listUsers() reads per account. */
-interface UserListRow {
-  id: number;
-  username: string;
-  is_admin: number;
-  all_channels: number;
-  totp_enabled: number;
-  created_at: number;
-  last_active: number | null;
+type JsonObject = Record<string, unknown>;
+interface UserIdParams { id: string; }
+
+function parseJsonObject(value: unknown): JsonObject {
+  return typeof value === 'object' && value !== null && !Array.isArray(value) ? value : {};
 }
 
-/** The channels granted to a user who does not have access to all of them. */
-function channelsOf(userId: number): string[] {
-  return (db.prepare('SELECT channel_id FROM user_channels WHERE user_id = ?').all(userId) as { channel_id: string }[]).map(
-    (row) => row.channel_id,
-  );
-}
-
-/** Replaces a user's granted channels, ignoring any id that is not a real channel. */
-function setChannels(userId: number, ids: unknown): void {
-  if (!Array.isArray(ids)) return;
-  const known = new Set(allChannelNames().map((c) => c.id));
-  const insert = db.prepare('INSERT OR IGNORE INTO user_channels (user_id, channel_id) VALUES (?, ?)');
-  db.transaction(() => {
-    db.prepare('DELETE FROM user_channels WHERE user_id = ?').run(userId);
-    for (const raw of ids) {
-      const id = String(raw);
-      if (known.has(id)) insert.run(userId, id);
-    }
-  })();
-}
-
-/** Every account as the Users panel shows it (never passwords or 2FA secrets). */
-function listUsers() {
-  const rows = db
-    .prepare(
-      `SELECT id, username, is_admin, all_channels, totp_enabled, created_at, last_active
-         FROM users ORDER BY username COLLATE NOCASE ASC`,
-    )
-    .all() as UserListRow[];
-  return rows.map((row) => ({
-    id: row.id,
-    username: row.username,
-    isAdmin: row.is_admin === 1,
-    allChannels: row.all_channels === 1,
-    channels: row.all_channels === 1 ? [] : channelsOf(row.id),
-    twoFactor: row.totp_enabled === 1,
-    createdAt: row.created_at,
-    lastActive: row.last_active,
-  }));
+function parseUserId(value: string): number | null {
+  const id = Number.parseInt(value, 10);
+  return Number.isSafeInteger(id) ? id : null;
 }
 
 /**
@@ -81,8 +41,8 @@ export function registerUserRoutes(app: FastifyInstance): void {
   app.get('/api/users', adminOnly, async () => ({ items: listUsers(), channels: allChannelNames() }));
 
   // Create an account, optionally limited to some channels.
-  app.post('/api/users', adminOnly, async (request, reply) => {
-    const body = (request.body ?? {}) as any;
+  app.post<{ Body: unknown }>('/api/users', adminOnly, async (request, reply) => {
+    const body = parseJsonObject(request.body);
     const problem = usernameProblem(body.username) ?? passwordProblem(body.password);
     if (problem) return reply.code(400).send({ error: problem });
     const username = String(body.username).trim();
@@ -90,18 +50,17 @@ export function registerUserRoutes(app: FastifyInstance): void {
 
     const user = createUser(username, String(body.password), body.isAdmin === true);
     if (body.allChannels === false) {
-      db.prepare('UPDATE users SET all_channels = 0 WHERE id = ?').run(user.id);
-      setChannels(user.id, body.channels);
+      restrictNewUser(user.id, body.channels);
     }
     request.log.info(`"${request.user!.username}" created the account "${username}"`);
     return { items: listUsers() };
   });
 
   // Change an account. Everything is checked first, then applied together.
-  app.patch('/api/users/:id', adminOnly, async (request, reply) => {
-    const id = Number.parseInt(String((request.params as any).id), 10);
-    const body = (request.body ?? {}) as any;
-    const target = Number.isSafeInteger(id) ? getUserRow(id) : undefined;
+  app.patch<{ Params: UserIdParams; Body: unknown }>('/api/users/:id', adminOnly, async (request, reply) => {
+    const id = parseUserId(request.params.id);
+    const body = parseJsonObject(request.body);
+    const target = id === null ? undefined : getUserRow(id);
     if (!target) return reply.code(404).send({ error: 'No such user' });
 
     if (body.username !== undefined) {
@@ -119,47 +78,31 @@ export function registerUserRoutes(app: FastifyInstance): void {
       return reply.code(400).send({ error: 'There has to be at least one administrator' });
     }
 
-    db.transaction(() => {
-      if (body.username !== undefined) {
-        db.prepare('UPDATE users SET username = ? WHERE id = ?').run(String(body.username).trim(), id);
-      }
-      if (typeof body.isAdmin === 'boolean') {
-        db.prepare('UPDATE users SET is_admin = ? WHERE id = ?').run(body.isAdmin ? 1 : 0, id);
-      }
-      if (typeof body.allChannels === 'boolean') {
-        db.prepare('UPDATE users SET all_channels = ? WHERE id = ?').run(body.allChannels ? 1 : 0, id);
-      }
-      if (body.channels !== undefined) setChannels(id, body.channels);
-      if (body.resetTwoFactor === true) {
-        db.prepare(
-          'UPDATE users SET totp_enabled = 0, totp_secret = NULL, totp_recovery = NULL, totp_last_step = NULL WHERE id = ?',
-        ).run(id);
-      }
-    })();
+    updateUserData(target.id, { username: body.username === undefined ? undefined : String(body.username).trim(), isAdmin: typeof body.isAdmin === 'boolean' ? body.isAdmin : undefined, allChannels: typeof body.allChannels === 'boolean' ? body.allChannels : undefined, channels: body.channels, resetTwoFactor: body.resetTwoFactor === true });
 
     // A new password signs the account out everywhere — which, when an
     // administrator resets their own, includes this device.
-    if (body.password !== undefined) changePassword(id, String(body.password));
-    if (body.signOut === true) destroyUserSessions(id);
-    forgetUserSettings(id);
+    if (body.password !== undefined) changePassword(target.id, String(body.password));
+    if (body.signOut === true) destroyUserSessions(target.id);
+    forgetUserSettings(target.id);
     request.log.info(`"${request.user!.username}" changed the account "${target.username}"`);
     return { items: listUsers() };
   });
 
   // Delete an account (never your own, never the last admin).
-  app.delete('/api/users/:id', adminOnly, async (request, reply) => {
-    const id = Number.parseInt(String((request.params as any).id), 10);
-    const target = Number.isSafeInteger(id) ? getUserRow(id) : undefined;
+  app.delete<{ Params: UserIdParams }>('/api/users/:id', adminOnly, async (request, reply) => {
+    const id = parseUserId(request.params.id);
+    const target = id === null ? undefined : getUserRow(id);
     if (!target) return reply.code(404).send({ error: 'No such user' });
-    if (id === request.user!.id) {
+    if (target.id === request.user!.id) {
       return reply.code(400).send({ error: 'You cannot delete your own account — ask another administrator' });
     }
     if (target.is_admin === 1 && adminCount() <= 1) {
       return reply.code(400).send({ error: 'There has to be at least one administrator' });
     }
     // Sessions, progress, queue, playlists and channel grants all cascade.
-    db.prepare('DELETE FROM users WHERE id = ?').run(id);
-    forgetUserSettings(id);
+    deleteUserData(target.id);
+    forgetUserSettings(target.id);
     request.log.info(`"${request.user!.username}" deleted the account "${target.username}"`);
     return { items: listUsers() };
   });

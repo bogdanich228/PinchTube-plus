@@ -1,4 +1,0 @@
-services:
-  pinchtube:
-    build: .
-    image: pinchtube:local

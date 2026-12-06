@@ -10,11 +10,11 @@
  *   DELETE /api/playlists/:id/items/:videoId remove a video
  *   POST   /api/playlists/:id/order          reorder it
  * Only the owner may change a playlist, except for the quality, which is
- * each viewer's own. The database work is in lib/playlists.ts.
+ * each viewer's own. Domain rules are in modules/playlist/playlist.service.ts.
  */
 
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
-import { getVideo } from '../lib/videos.js';
+import { getVideo } from '../modules/video/video.service.js';
 import {
   addToPlaylist,
   cleanName,
@@ -29,13 +29,17 @@ import {
   setPlaylistQuality,
   updatePlaylist,
   validQuality,
-} from '../lib/playlists.js';
+} from '../modules/playlist/playlist.service.js';
+
+interface PlaylistParams { id: string; videoId?: string; }
+interface PlaylistQuery { video?: unknown; }
+interface PlaylistBody { name?: unknown; quality?: unknown; shared?: unknown; strict?: unknown; videoId?: unknown; ids?: unknown; }
 
 const PLAYLISTS_PER_USER_MAX = 500;
 
 /** The :id from the address as a number, or 0 if it is not a valid one. */
-function playlistId(request: FastifyRequest): number {
-  const raw = (request.params as any).id;
+function playlistId(request: FastifyRequest<{ Params: PlaylistParams }>): number {
+  const raw = request.params.id;
   const id = Number.parseInt(String(raw), 10);
   return Number.isSafeInteger(id) && id > 0 ? id : 0;
 }
@@ -50,8 +54,8 @@ function sendPlaylist(request: FastifyRequest, reply: FastifyReply, id: number) 
 
 export function registerPlaylistRoutes(app: FastifyInstance): void {
   // Every playlist the user can see.
-  app.get('/api/playlists', async (request) => {
-    const q = (request.query ?? {}) as any;
+  app.get<{ Querystring: PlaylistQuery }>('/api/playlists', async (request) => {
+    const q = request.query ?? {};
     const viewer = request.user!;
     return {
       items: listPlaylists(viewer),
@@ -61,8 +65,8 @@ export function registerPlaylistRoutes(app: FastifyInstance): void {
   });
 
   // Create a playlist.
-  app.post('/api/playlists', async (request, reply) => {
-    const body = (request.body ?? {}) as any;
+  app.post<{ Body: PlaylistBody }>('/api/playlists', async (request, reply) => {
+    const body = request.body ?? {};
     const viewer = request.user!;
     const name = cleanName(body.name);
     if (!name) return reply.code(400).send({ error: 'Give the playlist a name' });
@@ -78,11 +82,11 @@ export function registerPlaylistRoutes(app: FastifyInstance): void {
     return sendPlaylist(request, reply, id);
   });
 
-  app.get('/api/playlists/:id', async (request, reply) => sendPlaylist(request, reply, playlistId(request)));
+  app.get<{ Params: PlaylistParams }>('/api/playlists/:id', async (request, reply) => sendPlaylist(request, reply, playlistId(request)));
 
   // Change a playlist's settings.
-  app.patch('/api/playlists/:id', async (request, reply) => {
-    const body = (request.body ?? {}) as any;
+  app.patch<{ Params: PlaylistParams; Body: PlaylistBody }>('/api/playlists/:id', async (request, reply) => {
+    const body = request.body ?? {};
     const viewer = request.user!;
     const id = playlistId(request);
     if (!getPlaylist(viewer, id)) return reply.code(404).send({ error: 'Playlist not found' });
@@ -110,7 +114,7 @@ export function registerPlaylistRoutes(app: FastifyInstance): void {
   });
 
   // Delete a playlist.
-  app.delete('/api/playlists/:id', async (request, reply) => {
+  app.delete<{ Params: PlaylistParams }>('/api/playlists/:id', async (request, reply) => {
     if (!deletePlaylist(request.user!.id, playlistId(request))) {
       return reply.code(404).send({ error: 'Playlist not found' });
     }
@@ -118,8 +122,8 @@ export function registerPlaylistRoutes(app: FastifyInstance): void {
   });
 
   // Add a video the user may see to one of their playlists.
-  app.post('/api/playlists/:id/items', async (request, reply) => {
-    const body = (request.body ?? {}) as any;
+  app.post<{ Params: PlaylistParams; Body: PlaylistBody }>('/api/playlists/:id/items', async (request, reply) => {
+    const body = request.body ?? {};
     const id = playlistId(request);
     const videoId = String(body.videoId ?? '');
     if (!getVideo(request.user!, videoId)) return reply.code(404).send({ error: 'Video not found' });
@@ -130,18 +134,17 @@ export function registerPlaylistRoutes(app: FastifyInstance): void {
   });
 
   // Remove a video from a playlist.
-  app.delete('/api/playlists/:id/items/:videoId', async (request, reply) => {
+  app.delete<{ Params: PlaylistParams }>('/api/playlists/:id/items/:videoId', async (request, reply) => {
     const id = playlistId(request);
-    const { videoId } = request.params as any;
-    if (!removeFromPlaylist(request.user!.id, id, String(videoId))) {
+    if (!removeFromPlaylist(request.user!.id, id, request.params.videoId ?? '')) {
       return reply.code(404).send({ error: 'Playlist not found' });
     }
     return sendPlaylist(request, reply, id);
   });
 
   // Reorder a playlist.
-  app.post('/api/playlists/:id/order', async (request, reply) => {
-    const body = (request.body ?? {}) as any;
+  app.post<{ Params: PlaylistParams; Body: PlaylistBody }>('/api/playlists/:id/order', async (request, reply) => {
+    const body = request.body ?? {};
     const id = playlistId(request);
     if (!Array.isArray(body.ids)) return reply.code(400).send({ error: 'ids must be a list' });
     if (!reorderPlaylist(request.user!.id, id, body.ids.slice(0, 10000).map(String))) {

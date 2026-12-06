@@ -1,0 +1,243 @@
+import fsp from 'node:fs/promises';
+import path from 'node:path';
+import { spawn, type ChildProcess } from 'node:child_process';
+import { config } from '../../config.js';
+import { clearTranscodeCache, evictCache, touchCacheDir } from '../../media/cache.js';
+import { chosenAccel, type Accel } from '../../media/hwaccel.js';
+import { isAudioOnly, type Rendition } from '../../media/renditions.js';
+import { getSettings } from '../settings/settings.service.js';
+import { buildFfmpegArgs } from './ffmpeg-args.js';
+import { currentHead, renditionDir, segmentCount, segmentPath, segmentReady } from './segment-store.js';
+import type { TranscodeJob, TranscodeJobPlan, TranscodeLogger, TranscodeSource } from './transcode.types.js';
+
+const LOOKAHEAD_SEGMENTS = 3;
+const SEGMENT_WAIT_MS = 90_000;
+const POLL_MS = 120;
+const IDLE_JOB_MS = 90_000;
+const MAX_WARMERS = 2;
+const WARM_SEGMENTS = 3;
+
+const jobs = new Map<string, TranscodeJob>();
+const warmers = new Map<string, ChildProcess>();
+const hwBlocklist = new Set<string>();
+let log: TranscodeLogger = { info: () => {}, warn: () => {}, debug: () => {} };
+let startLock: Promise<unknown> = Promise.resolve();
+
+export function setTranscodeLogger(logger: TranscodeLogger): void {
+  log = logger;
+}
+
+export function accelFor(videoId: string, rendition: Rendition): Accel | null {
+  return isAudioOnly(rendition) || hwBlocklist.has(videoId) ? null : chosenAccel();
+}
+
+export function markHardwareFailed(videoId: string): void {
+  hwBlocklist.add(videoId);
+}
+
+function protectedDirs(): Set<string> {
+  return new Set(Array.from(jobs.values(), (job) => job.dir));
+}
+
+function oneAtATime<T>(task: () => Promise<T>): Promise<T> {
+  const run = startLock.then(task, task);
+  startLock = run.catch(() => {});
+  return run;
+}
+
+function delay(milliseconds: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, milliseconds));
+}
+
+async function stopJob(job: TranscodeJob, reason: string): Promise<void> {
+  if (jobs.get(job.key) === job) jobs.delete(job.key);
+  job.killed = true;
+  if (!job.exited) {
+    try { job.proc.kill('SIGKILL'); } catch { /* already dead */ }
+  }
+  log.debug(`transcode: stopped ${job.key} (${reason})`);
+  if (warmers.has(job.key)) return;
+  try {
+    const names = await fsp.readdir(job.dir);
+    await Promise.all(names.filter((name) => name.endsWith('.tmp')).map((name) => fsp.rm(path.join(job.dir, name), { force: true })));
+  } catch {
+    /* folder may already be gone */
+  }
+}
+
+async function enforceJobLimit(): Promise<void> {
+  const limit = getSettings().transcode.maxConcurrentJobs;
+  while (jobs.size >= limit) {
+    let oldest: TranscodeJob | null = null;
+    for (const job of jobs.values()) if (!oldest || job.lastAccess < oldest.lastAccess) oldest = job;
+    if (!oldest) return;
+    await stopJob(oldest, 'concurrency limit');
+  }
+}
+
+async function startJob(source: TranscodeSource, rendition: Rendition, startSegment: number, segmentSeconds: number): Promise<TranscodeJob> {
+  const key = `${source.id}/${rendition.id}`;
+  const dir = renditionDir(source.id, rendition.id);
+  await fsp.mkdir(dir, { recursive: true });
+  await enforceJobLimit();
+  const accel = accelFor(source.id, rendition);
+  const plan: TranscodeJobPlan = {
+    key, videoId: source.id, renditionId: rendition.id, dir, startSegment,
+    usedHw: accel !== null, encoder: accel ? accel.kind : 'software', source, rendition, segmentSeconds,
+  };
+  log.debug(`transcode: ${key} from segment ${startSegment} (${accel ? accel.kind : 'software'})`);
+  const proc = spawn(config.ffmpeg, buildFfmpegArgs(plan, accel), { stdio: ['ignore', 'ignore', 'pipe'] });
+  const job: TranscodeJob = {
+    ...plan, proc, lastAccess: Date.now(), exited: false, exitCode: null, killed: false, stderr: '', startedAt: Date.now(),
+  };
+  proc.stderr?.on('data', (chunk: Buffer) => { job.stderr = (job.stderr + chunk.toString()).slice(-4000); });
+  proc.on('error', (error) => {
+    job.exited = true;
+    job.exitCode = -1;
+    job.stderr += String(error);
+    log.warn(`transcode: failed to spawn ffmpeg for ${key}: ${error}`);
+  });
+  proc.on('close', (code) => {
+    job.exited = true;
+    job.exitCode = code;
+    if (jobs.get(key) === job) jobs.delete(key);
+    const producedNothing = currentHead(dir, startSegment) < startSegment;
+    if (!job.killed && code !== 0) {
+      log.warn(`transcode: ${key} exited with code ${code}: ${job.stderr.trim().split('\n').pop() ?? ''}`);
+      if (job.usedHw && producedNothing) {
+        log.warn(`transcode: disabling hardware encoding for video ${source.id}, retrying in software`);
+        markHardwareFailed(source.id);
+        void oneAtATime(() => startJob(source, rendition, startSegment, segmentSeconds)).catch((error: unknown) => {
+          log.warn(`transcode: software retry for ${key} could not start: ${error instanceof Error ? error.message : String(error)}`);
+        });
+        return;
+      }
+    }
+    void evictCache(protectedDirs()).catch((error: unknown) => {
+      log.warn(`transcode: cache eviction after ${key} failed: ${error instanceof Error ? error.message : String(error)}`);
+    });
+  });
+  jobs.set(key, job);
+  return job;
+}
+
+export async function ensureSegment(source: TranscodeSource, rendition: Rendition, index: number): Promise<string> {
+  const segmentSeconds = getSettings().transcode.segmentSeconds;
+  const key = `${source.id}/${rendition.id}`;
+  const dir = renditionDir(source.id, rendition.id);
+  const file = segmentPath(dir, index);
+  if (segmentReady(dir, index)) {
+    void touchCacheDir(dir);
+    const live = jobs.get(key);
+    if (live) live.lastAccess = Date.now();
+    return file;
+  }
+  const job = await oneAtATime(async () => {
+    if (segmentReady(dir, index)) return null;
+    let current = jobs.get(key);
+    if (current && !current.exited) {
+      const head = currentHead(dir, current.startSegment);
+      const reachable = index >= current.startSegment && index <= head + LOOKAHEAD_SEGMENTS + 1;
+      if (!reachable) {
+        await stopJob(current, 'seek');
+        current = undefined;
+      }
+    } else current = undefined;
+    return current ?? (await startJob(source, rendition, index, segmentSeconds));
+  });
+  if (job) job.lastAccess = Date.now();
+  const deadline = Date.now() + SEGMENT_WAIT_MS;
+  while (Date.now() < deadline) {
+    if (segmentReady(dir, index)) {
+      void touchCacheDir(dir);
+      const live = jobs.get(key);
+      if (live) live.lastAccess = Date.now();
+      return file;
+    }
+    const live = jobs.get(key);
+    if (!live) {
+      await delay(400);
+      if (segmentReady(dir, index)) return file;
+      throw new Error(`Transcode for segment ${index} of ${key} ended before producing it`);
+    }
+    live.lastAccess = Date.now();
+    await delay(POLL_MS);
+  }
+  throw new Error(`Timed out waiting for segment ${index} of ${key}`);
+}
+
+function stopWarmers(): void {
+  for (const proc of warmers.values()) {
+    try { proc.kill('SIGKILL'); } catch { /* already gone */ }
+  }
+  warmers.clear();
+}
+
+export async function warmSegments(source: TranscodeSource, rendition: Rendition, index: number): Promise<void> {
+  const segmentSeconds = getSettings().transcode.segmentSeconds;
+  const total = segmentCount(source.duration, segmentSeconds);
+  if (index < 0 || index >= total) return;
+  const last = Math.min(total - 1, index + WARM_SEGMENTS - 1);
+  const key = `${source.id}/${rendition.id}`;
+  const dir = renditionDir(source.id, rendition.id);
+  await oneAtATime(async () => {
+    let missing = false;
+    for (let segment = index; segment <= last; segment++) if (!segmentReady(dir, segment)) missing = true;
+    if (!missing || warmers.has(key) || warmers.size >= MAX_WARMERS) return;
+    const live = jobs.get(key);
+    if (live && !live.exited) {
+      const head = currentHead(dir, live.startSegment);
+      if (index >= live.startSegment && index <= head + LOOKAHEAD_SEGMENTS + 1) return;
+    }
+    await fsp.mkdir(dir, { recursive: true });
+    const accel = accelFor(source.id, rendition);
+    const plan: TranscodeJobPlan = {
+      key, videoId: source.id, renditionId: rendition.id, dir, startSegment: index,
+      usedHw: accel !== null, encoder: accel ? accel.kind : 'software', source, rendition, segmentSeconds,
+    };
+    const proc = spawn(config.ffmpeg, buildFfmpegArgs(plan, accel, (last - index + 1) * segmentSeconds), {
+      stdio: ['ignore', 'ignore', 'ignore'],
+    });
+    warmers.set(key, proc);
+    const done = () => { if (warmers.get(key) === proc) warmers.delete(key); };
+    proc.on('error', done);
+    proc.on('close', done);
+    log.debug(`transcode: warming ${key} segments ${index}-${last}`);
+  });
+}
+
+export function reapIdleJobs(): void {
+  const now = Date.now();
+  for (const job of Array.from(jobs.values())) {
+    if (now - job.lastAccess > IDLE_JOB_MS) void stopJob(job, 'idle');
+  }
+  void evictCache(protectedDirs()).catch((error: unknown) => {
+    log.warn(`transcode: idle cache eviction failed: ${error instanceof Error ? error.message : String(error)}`);
+  });
+}
+
+export async function shutdownTranscoder(): Promise<void> {
+  stopWarmers();
+  await Promise.all(Array.from(jobs.values(), (job) => stopJob(job, 'shutdown')));
+}
+
+export function activeJobs(): { video: string; rendition: string; startSegment: number; hardware: boolean }[] {
+  return Array.from(jobs.values(), (job) => ({ video: job.videoId, rendition: job.renditionId, startSegment: job.startSegment, hardware: job.usedHw }));
+}
+
+export function encodeStatus(videoId: string, renditionId: string): { running: boolean; encoder: string | null; speed: number | null } {
+  const job = jobs.get(`${videoId}/${renditionId}`);
+  if (!job || job.exited) return { running: false, encoder: null, speed: null };
+  const made = currentHead(job.dir, job.startSegment) - job.startSegment + 1;
+  const elapsed = (Date.now() - job.startedAt) / 1000;
+  const speed = elapsed >= 2 && made > 0 ? (made * job.segmentSeconds) / elapsed : null;
+  return { running: true, encoder: job.encoder, speed };
+}
+
+export async function resetTranscodes(): Promise<void> {
+  await oneAtATime(async () => {
+    stopWarmers();
+    await Promise.all(Array.from(jobs.values(), (job) => stopJob(job, 'cache cleared')));
+    await clearTranscodeCache();
+  });
+}

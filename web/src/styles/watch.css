@@ -1,0 +1,459 @@
+.watch {
+  display: grid;
+  gap: 20px;
+  grid-template-columns: minmax(0, 1fr);
+  max-width: 1600px;
+}
+
+@media (min-width: 1100px) {
+  .watch {
+    grid-template-columns: minmax(0, 1fr) 372px;
+  }
+}
+
+.watch-main {
+  min-width: 0;
+}
+
+.watch-title {
+  font-size: 19px;
+  font-weight: 720;
+  letter-spacing: -0.02em;
+  margin: 14px 0 8px;
+  overflow-wrap: anywhere;
+}
+
+.watch-meta {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--border);
+}
+
+.watch-channel {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.watch-channel img {
+  width: 40px;
+  height: 40px;
+  border-radius: 999px;
+  object-fit: cover;
+  background: var(--surface-2);
+}
+
+.watch-channel .name {
+  font-weight: 650;
+  font-size: 14px;
+}
+
+.watch-channel .count {
+  font-size: 12.5px;
+  color: var(--text-dim);
+}
+
+.watch-actions {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+  flex-wrap: wrap;
+}
+
+.watch-desc {
+  margin-top: 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 14px;
+  font-size: 14px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.watch-desc .stats {
+  font-weight: 650;
+  margin-bottom: 6px;
+  font-size: 13.5px;
+}
+
+.watch-desc .filepath {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11.5px;
+  color: var(--text-faint);
+  overflow-wrap: anywhere;
+  margin-bottom: 10px;
+}
+
+.desc-link {
+  color: #3b82f6;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.desc-link:hover {
+  text-decoration: underline;
+}
+
+.desc-timestamp {
+  color: #3b82f6;
+  font: inherit;
+  padding: 0;
+  border-radius: 3px;
+}
+
+.desc-timestamp:hover {
+  text-decoration: underline;
+}
+
+:root[data-theme='dark'] .desc-timestamp {
+  color: #60a5fa;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .desc-timestamp {
+    color: #60a5fa;
+  }
+}
+
+:root[data-theme='dark'] .desc-link {
+  color: #60a5fa;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .desc-link {
+    color: #60a5fa;
+  }
+}
+
+.watch-desc.collapsed .text {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.watch-desc button {
+  margin-top: 8px;
+  font-weight: 650;
+  font-size: 13px;
+  color: var(--text-dim);
+}
+
+/* Edit mode keeps the watch-page hierarchy: title, controls, description,
+   then producers, actors and tags in their usual locations. */
+.watch-title-input { display: block; height: 42px; margin-bottom: 8px; }
+.watch-metadata-editor-actions .watch-actions { margin-left: auto; }
+.video-description-editor textarea.input {
+  display: block;
+  min-height: 104px;
+  height: 104px;
+  width: 100%;
+  resize: vertical;
+  line-height: 1.45;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  outline: 0;
+  color: inherit;
+  font: inherit;
+}
+.video-description-editor:focus-within { border-color: var(--accent); }
+.video-source-url {
+  display: grid;
+  gap: 6px;
+  margin-top: 14px;
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--text-dim);
+}
+.video-source-url .input { width: 100%; }
+.video-metadata-select-section .actor-select { max-width: 420px; }
+.video-metadata-selection { margin-top: 12px; }
+
+.upnext h2 {
+  font-size: 15px;
+  font-weight: 700;
+  margin: 0 0 12px;
+}
+
+.upnext-item {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.upnext-item .thumb {
+  width: 150px;
+  flex-shrink: 0;
+  border-radius: var(--radius-sm);
+}
+
+.upnext-item .card-title {
+  -webkit-line-clamp: 2;
+  font-size: 13.5px;
+}
+
+/* theater mode ------------------------------------------------------------- */
+.watch.theater {
+  grid-template-columns: minmax(0, 1fr);
+  /* .watch is capped for readability, which left a gap down the right in
+     theater mode. */
+  max-width: none;
+}
+
+/* Breaks out of the main padding so the stage spans the whole content column. */
+.theater-stage {
+  background: #000;
+}
+
+@media (min-width: 900px) {
+  /* Breaks out of the main padding so the stage spans the whole column. */
+  .theater-stage {
+    margin: -20px -24px 0;
+  }
+}
+
+.theater-stage .player {
+  border-radius: 0;
+  max-height: 82dvh;
+}
+
+/* .player-sticky applies its own negative margins below 900px; inside the
+   theater stage that would double up and push the player off-screen. */
+.theater-stage .player-sticky {
+  margin: 0;
+}
+
+/* queue panel -------------------------------------------------------------- */
+.btn.btn-on {
+  background: var(--text);
+  color: var(--bg);
+}
+
+.queue-panel {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  margin-bottom: 18px;
+  overflow: hidden;
+}
+
+.qp-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 10px 0 14px;
+}
+
+.qp-head h2 {
+  font-size: 18px;
+  font-weight: 750;
+  margin: 0;
+}
+
+.qp-sub {
+  font-size: 12.5px;
+  color: var(--text-dim);
+  margin-top: 2px;
+}
+
+.qp-controls {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px 8px;
+}
+
+.qp-menu-wrap {
+  position: relative;
+}
+
+.qp-menu {
+  position: absolute;
+  right: 0;
+  top: 40px;
+  z-index: 10;
+  min-width: 170px;
+  padding: 6px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: var(--shadow);
+}
+
+.qp-menu button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 8px 10px;
+  border-radius: 7px;
+  font-size: 13.5px;
+}
+
+.qp-menu button:hover {
+  background: var(--surface-3);
+}
+
+.qp-list {
+  position: relative;
+  max-height: 420px;
+  overflow-y: auto;
+  border-top: 1px solid var(--border);
+  padding: 4px 0;
+}
+
+.qp-item {
+  display: grid;
+  grid-template-columns: 22px 104px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px 6px 6px;
+  transition: background 0.12s;
+}
+
+.qp-item:hover {
+  background: var(--surface-2);
+}
+
+.qp-item.current {
+  background: color-mix(in srgb, var(--accent) 12%, var(--surface-2));
+}
+
+.qp-index {
+  display: grid;
+  place-items: center;
+  font-size: 12px;
+  color: var(--text-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+.qp-index svg {
+  width: 12px;
+  height: 12px;
+  fill: var(--text-dim);
+}
+
+.qp-thumb .thumb {
+  border-radius: 7px;
+}
+
+.qp-thumb .badge-duration {
+  font-size: 10.5px;
+  padding: 1px 4px;
+  right: 4px;
+  bottom: 4px;
+}
+
+.qp-thumb .badge-watched {
+  display: none;
+}
+
+.qp-text {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.qp-title {
+  font-size: 13.5px;
+  font-weight: 620;
+  line-height: 1.3;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+.qp-channel {
+  font-size: 12px;
+  color: var(--text-dim);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* chapters ----------------------------------------------------------------- */
+.chapters {
+  margin-top: 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 10px 8px;
+}
+
+.chapters h2 {
+  font-size: 14px;
+  font-weight: 700;
+  margin: 2px 6px 8px;
+}
+
+.chapter-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  text-align: left;
+  padding: 8px 8px;
+  border-radius: 8px;
+  font-size: 13.5px;
+  color: var(--text);
+  transition: background 0.12s;
+}
+
+.chapter-row:hover {
+  background: var(--surface-2);
+}
+
+.chapter-row.active {
+  background: color-mix(in srgb, var(--accent) 12%, var(--surface-2));
+}
+
+.chapter-row.active .chapter-time {
+  color: var(--accent);
+}
+
+.chapter-time {
+  font-variant-numeric: tabular-nums;
+  color: var(--text-dim);
+  font-weight: 650;
+  min-width: 52px;
+  flex-shrink: 0;
+}
+
+.chapter-title {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.chapter-tag {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--sponsor) 18%, transparent);
+  color: color-mix(in srgb, var(--sponsor) 70%, #000);
+  flex-shrink: 0;
+}
+
+:root[data-theme='dark'] .chapter-tag {
+  color: color-mix(in srgb, var(--sponsor) 70%, #fff);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .chapter-tag {
+    color: color-mix(in srgb, var(--sponsor) 70%, #fff);
+  }
+}
+

@@ -1,6 +1,6 @@
 {
-  "name": "PinchTube",
-  "short_name": "PinchTube",
+  "name": "PinchTube+",
+  "short_name": "PinchTube+",
   "description": "A self-hosted streaming site for your own video library.",
   "start_url": "/",
   "scope": "/",

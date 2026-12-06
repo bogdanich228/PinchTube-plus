@@ -4,7 +4,7 @@
 
   The server sends this for every address that is not an API call. It only
   sets the title, icons and phone home-screen behaviour; the #root element
-  is filled in by the React app (src/main.tsx).
+  is filled in by the React app (src/app/main.tsx).
 -->
 <html lang="en">
   <head>
@@ -13,7 +13,7 @@
       name="viewport"
       content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no"
     />
-    <title>PinchTube</title>
+    <title>PinchTube+</title>
     <meta name="description" content="A self-hosted streaming site for your own video library." />
     <meta name="color-scheme" content="dark light" />
     <meta name="theme-color" content="#0f0f0f" media="(prefers-color-scheme: dark)" />
@@ -31,10 +31,10 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <meta name="apple-mobile-web-app-title" content="PinchTube" />
+    <meta name="apple-mobile-web-app-title" content="PinchTube+" />
   </head>
   <body>
     <div id="root"></div>
-    <script type="module" src="/src/main.tsx"></script>
+    <script type="module" src="/src/app/main.tsx"></script>
   </body>
 </html>

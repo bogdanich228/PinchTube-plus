@@ -1,0 +1,164 @@
+.player-toast {
+  position: absolute;
+  left: 50%;
+  top: 16px;
+  transform: translateX(-50%);
+  background: rgba(0, 0, 0, 0.75);
+  color: #fff;
+  padding: 7px 14px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+  pointer-events: none;
+  z-index: 7;
+}
+
+/* "Stats for nerds", over the top left of the picture. */
+.player-stats {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  max-width: calc(100% - 20px);
+  max-height: calc(100% - 80px);
+  overflow-y: auto;
+  background: rgba(0, 0, 0, 0.78);
+  color: #fff;
+  border-radius: 10px;
+  padding: 10px 34px 10px 12px;
+  font: 11.5px/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  z-index: 5;
+}
+
+.player-stats dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 2px 12px;
+  margin: 0;
+}
+
+.player-stats dt {
+  color: rgba(255, 255, 255, 0.6);
+  white-space: nowrap;
+}
+
+.player-stats dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.player-stats-close {
+  position: absolute;
+  top: 4px;
+  right: 6px;
+  width: 26px;
+  height: 26px;
+  border: 0;
+  background: none;
+  color: #fff;
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.player-error {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  text-align: center;
+  color: #fff;
+  background: rgba(0, 0, 0, 0.8);
+  z-index: 8;
+  font-size: 14px;
+}
+
+.player-flash {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  z-index: 4;
+}
+
+.player-flash-icon {
+  width: 72px;
+  height: 72px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.6);
+  display: grid;
+  place-items: center;
+  animation: play-flash 0.65s ease-out forwards;
+}
+
+.player-flash-icon svg {
+  width: 34px;
+  height: 34px;
+  fill: #fff;
+}
+
+@keyframes play-flash {
+  0% {
+    opacity: 0.95;
+    transform: scale(0.85);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.4);
+  }
+}
+
+.seek-flash {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 32%;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  font-weight: 700;
+  font-size: 13px;
+  pointer-events: none;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.18), transparent 70%);
+  animation: flash 0.5s ease-out forwards;
+}
+
+@keyframes flash {
+  to {
+    opacity: 0;
+  }
+}
+
+/* The exact font size is injected by the player, since it scales with the size
+   of the video box and with the user's subtitle setting. */
+video::cue {
+  background: rgba(0, 0, 0, 0.72);
+  color: #fff;
+  line-height: 1.35;
+}
+
+.player-audio-art {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  gap: 14px;
+  align-content: center;
+  background: #000;
+}
+
+.player-audio-art img {
+  width: min(46%, 280px);
+  border-radius: 12px;
+  opacity: 0.9;
+}
+
+.player-audio-art span {
+  color: rgba(255, 255, 255, 0.75);
+  font-size: 13px;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+

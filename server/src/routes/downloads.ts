@@ -16,12 +16,12 @@
  * The same rules as streaming apply: the user must be able to see the video,
  * and cannot get a quality above their "maximum quality" setting. The copies
  * are made by media/downloads.ts; the web side is
- * web/src/components/DownloadDialog.tsx and web/src/lib/offline.ts.
+ * web/src/features/downloads/DownloadDialog.tsx and features/downloads/offline.ts.
  */
 
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
-import { settingsFor } from '../settings.js';
-import { getVideo, type VideoRow } from '../lib/videos.js';
+import { settingsFor } from '../modules/settings/settings.service.js';
+import { getVideo, type VideoRow } from '../modules/video/video.service.js';
 import { downloadName, sendMediaFile } from '../lib/send-file.js';
 import {
   AUDIO_RENDITION,
@@ -41,17 +41,21 @@ import {
   releaseCopy,
   requestDownload,
 } from '../media/downloads.js';
-import type { TranscodeSource } from '../media/transcoder.js';
+import type { TranscodeSource } from '../modules/transcode/transcode.service.js';
+
+interface DownloadParams { id: string; quality: string; }
+interface DownloadQuery { attachment?: string; }
+interface DownloadPlanBody { quality?: unknown; ids?: unknown; }
 
 /**
  * The video and quality a request is about, if this user may have them;
  * otherwise sends the error reply and returns null.
  */
 function lookUp(
-  request: FastifyRequest,
+  request: FastifyRequest<{ Params: DownloadParams }>,
   reply: FastifyReply,
 ): { row: VideoRow; rendition: Rendition; source: TranscodeSource } | null {
-  const { id, quality } = request.params as any;
+  const { id, quality } = request.params;
   const viewer = request.user!;
   const row = getVideo(viewer, String(id));
   if (!row) {
@@ -126,8 +130,8 @@ function planFor(row: VideoRow, wanted: string, maxQuality: string): PlanItem | 
 
 export function registerDownloadRoutes(app: FastifyInstance): void {
   // For "Download all": the quality and rough size of each video.
-  app.post('/api/downloads/plan', async (request, reply) => {
-    const body = (request.body ?? {}) as any;
+  app.post<{ Body: DownloadPlanBody }>('/api/downloads/plan', async (request, reply) => {
+    const body = request.body ?? {};
     const quality = String(body.quality);
     if (!QUALITY_CHOICES.includes(quality)) return reply.code(400).send({ error: 'Unknown quality' });
     if (!Array.isArray(body.ids) || body.ids.length > MAX_PLAN_VIDEOS) {
@@ -146,7 +150,7 @@ export function registerDownloadRoutes(app: FastifyInstance): void {
   });
 
   // Start (or check on) a copy.
-  app.post('/api/videos/:id/downloads/:quality', async (request, reply) => {
+  app.post<{ Params: DownloadParams }>('/api/videos/:id/downloads/:quality', async (request, reply) => {
     const found = lookUp(request, reply);
     if (!found) return reply;
     try {
@@ -158,7 +162,7 @@ export function registerDownloadRoutes(app: FastifyInstance): void {
   });
 
   // How it is coming along; 404 when nobody has asked for it.
-  app.get('/api/videos/:id/downloads/:quality', async (request, reply) => {
+  app.get<{ Params: DownloadParams }>('/api/videos/:id/downloads/:quality', async (request, reply) => {
     const found = lookUp(request, reply);
     if (!found) return reply;
     const status = await downloadStatus(found.source, found.rendition);
@@ -168,7 +172,7 @@ export function registerDownloadRoutes(app: FastifyInstance): void {
   });
 
   // The browser has saved it, so the copy can go.
-  app.delete('/api/videos/:id/downloads/:quality', async (request, reply) => {
+  app.delete<{ Params: DownloadParams }>('/api/videos/:id/downloads/:quality', async (request, reply) => {
     const found = lookUp(request, reply);
     if (!found) return reply;
     await releaseCopy(found.source, found.rendition);
@@ -176,7 +180,7 @@ export function registerDownloadRoutes(app: FastifyInstance): void {
   });
 
   // The finished copy.
-  app.get('/api/videos/:id/downloads/:quality/file', async (request, reply) => {
+  app.get<{ Params: DownloadParams; Querystring: DownloadQuery }>('/api/videos/:id/downloads/:quality/file', async (request, reply) => {
     const found = lookUp(request, reply);
     if (!found) return reply;
     const ready = await readyCopy(found.source, found.rendition);
@@ -184,7 +188,7 @@ export function registerDownloadRoutes(app: FastifyInstance): void {
 
     const { row, rendition } = found;
     const saveAs =
-      (request.query as any)?.attachment === '1'
+      request.query?.attachment === '1'
         ? downloadName(row.title, downloadExtension(rendition), ` (${rendition.label})`)
         : undefined;
     return sendMediaFile(request, reply, ready.file, downloadContentType(rendition), saveAs);

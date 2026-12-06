@@ -1,0 +1,139 @@
+/* ------------------------------------------------------------------ pieces */
+.page-title {
+  font-size: 22px;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+  margin: 4px 0 14px;
+}
+
+.section {
+  margin-bottom: 30px;
+}
+
+.section-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.section-head h2 {
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  margin: 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.section-head .avatar {
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  object-fit: cover;
+  background: var(--surface-2);
+  flex-shrink: 0;
+}
+
+.section-more {
+  margin-left: auto;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-dim);
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  flex-shrink: 0;
+}
+
+.section-more:hover {
+  color: var(--text);
+  background: var(--surface-3);
+}
+
+/* horizontal rails --------------------------------------------------------- */
+.rail-wrap {
+  position: relative;
+}
+
+.rail {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: min(var(--card-min), 78vw);
+  gap: 12px;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+  padding-bottom: 4px;
+  margin: 0 -16px;
+  padding-left: 16px;
+  padding-right: 16px;
+  scroll-padding-left: 16px;
+}
+
+.rail::-webkit-scrollbar {
+  display: none;
+}
+
+.rail > * {
+  scroll-snap-align: start;
+}
+
+@media (min-width: 900px) {
+  .rail {
+    margin: 0;
+    padding-left: 0;
+    padding-right: 0;
+    scroll-padding-left: 0;
+    grid-auto-columns: var(--card-min);
+  }
+}
+
+.rail-arrow {
+  display: none;
+}
+
+@media (min-width: 900px) {
+  .rail-arrow {
+    display: grid;
+    place-items: center;
+    position: absolute;
+    top: 50%;
+    transform: translateY(-70%);
+    width: 40px;
+    height: 40px;
+    border-radius: 999px;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    box-shadow: var(--shadow);
+    color: var(--text);
+    z-index: 5;
+    opacity: 0;
+    transition: opacity 0.15s;
+  }
+  .rail-wrap:hover .rail-arrow {
+    opacity: 1;
+  }
+  .rail-arrow.left {
+    left: -14px;
+  }
+  .rail-arrow.right {
+    right: -14px;
+  }
+  .rail-arrow svg {
+    width: 18px;
+    height: 18px;
+    fill: currentColor;
+  }
+}
+
+/* grids -------------------------------------------------------------------- */
+.grid {
+  display: grid;
+  gap: 16px 14px;
+  grid-template-columns: repeat(auto-fill, minmax(min(var(--card-min), 100%), 1fr));
+}
+
+/* video card --------------------------------------------------------------- */

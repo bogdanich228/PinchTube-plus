@@ -1,0 +1,12 @@
+{
+  "name": "pinchtube",
+  "private": true,
+  "scripts": {
+    "check:architecture": "node scripts/check-architecture.mjs",
+    "typecheck": "npm --prefix server run typecheck && npm --prefix web run typecheck",
+    "lint": "npm --prefix server run lint && npm --prefix web run lint",
+    "test": "npm --prefix server run test && npm --prefix web run test",
+    "build": "npm --prefix server run build && npm --prefix web run build",
+    "check": "npm run typecheck && npm run lint && npm run test && npm run build"
+  }
+}

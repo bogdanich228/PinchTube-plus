@@ -6,7 +6,9 @@
   "scripts": {
     "build": "esbuild src/index.ts --bundle --platform=node --target=node22 --format=cjs --packages=external --outfile=dist/server.cjs",
     "dev": "tsx watch src/index.ts",
+    "lint": "eslint src --ext .ts",
     "start": "node dist/server.cjs",
+    "test": "vitest run",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
@@ -23,8 +25,13 @@
     "@types/better-sqlite3": "^7.6.12",
     "@types/node": "^22.13.1",
     "@types/qrcode": "^1.5.5",
+    "@eslint/js": "^9.20.0",
+    "eslint": "^9.20.0",
     "esbuild": "^0.25.0",
+    "globals": "^15.14.0",
     "tsx": "^4.19.2",
-    "typescript": "^5.7.3"
+    "typescript": "^5.7.3",
+    "typescript-eslint": "^8.24.0",
+    "vitest": "^3.0.5"
   }
 }

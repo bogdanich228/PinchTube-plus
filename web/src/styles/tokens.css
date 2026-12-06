@@ -1,0 +1,111 @@
+/*
+ * app.css — every style in the web app, in one file.
+ *
+ * Plain CSS, loaded once by main.tsx. Components refer to these classes by
+ * name (className="..."). Colours, sizes and spacing are CSS variables
+ * ("tokens") defined at the top: light theme by default, the dark theme
+ * when the system asks for it or data-theme="dark" is set on the page
+ * (features/auth/app-context.tsx), and the user's accent and SponsorBlock
+ * colours are swapped in at runtime (shared/theme/accent.ts). Phone layouts are handled with
+ * @media rules next to the desktop ones they adjust.
+ *
+ * Sections, in order:
+ *   tokens, reset           variables, then browser defaults evened out
+ *   shell                   header, search, sidebar / drawer, phone tab bar
+ *   pieces                  home rails, grids, video and channel cards,
+ *                           channel header, toolbar, selects, forms, panels,
+ *                           empty and loading states, sign-in screen
+ *   watch                   watch page, theater mode, queue panel, chapters
+ *   player                  the player, its controls, progress bar, menus,
+ *                           Stats for nerds and subtitles
+ *   queue, size charts      the queue page; the Settings size charts
+ *   utilities and settings  small helpers, settings rows, colour picker,
+ *                           drag-to-reorder lists
+ *   buttons, dialog, lists  buttons, pop-up dialogs, tick lists
+ *   playlists, settings     queue/playlists switch, playlist pages, 2FA and users
+ */
+
+/* ---------------------------------------------------------------- tokens */
+:root {
+  --accent: #ff0033;
+  --accent-contrast: #ffffff;
+  /* SponsorBlock segments; each user can change it in settings. */
+  --sponsor: #69c054;
+  /* The logo's own colour, a shade lighter in dark mode. */
+  --brand: #059669;
+
+  --bg: #ffffff;
+  --surface: #f7f7f8;
+  --surface-2: #ededf0;
+  --surface-3: #e2e2e6;
+  --border: #e2e2e6;
+  --text: #0d0d0f;
+  --text-dim: #5f6068;
+  --text-faint: #8b8d95;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.06), 0 8px 24px rgba(0, 0, 0, 0.08);
+  --scrim: rgba(0, 0, 0, 0.45);
+
+  --header-h: 56px;
+  --nav-w: 232px;
+  --tabbar-h: 60px;
+  --radius: 14px;
+  --radius-sm: 9px;
+
+  --safe-b: env(safe-area-inset-bottom, 0px);
+  --safe-t: env(safe-area-inset-top, 0px);
+
+  /* Minimum card width; the card-size setting overrides it on .app. */
+  --card-min: 240px;
+
+  /* Chart series — one fixed slot per codec, validated for colour-vision
+     deficiency against the panel surface. Never assigned by rank. */
+  --viz-h264: #2a78d6;
+  --viz-vp9: #eb6834;
+  --viz-av1: #1baf7a;
+  --viz-hevc: #eda100;
+  --viz-other: #898781;
+
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --bg: #0d0d0f;
+    --surface: #16161a;
+    --surface-2: #1f1f25;
+    --surface-3: #2b2b33;
+    --border: #2a2a31;
+    --text: #f2f2f4;
+    --text-dim: #a8a9b2;
+    --text-faint: #75767f;
+    --shadow: 0 1px 2px rgba(0, 0, 0, 0.5), 0 10px 30px rgba(0, 0, 0, 0.45);
+    --scrim: rgba(0, 0, 0, 0.6);
+    --brand: #10b981;
+    color-scheme: dark;
+
+    --viz-h264: #3987e5;
+    --viz-vp9: #d95926;
+    --viz-av1: #199e70;
+    --viz-hevc: #c98500;
+  }
+}
+
+:root[data-theme='dark'] {
+  --bg: #0d0d0f;
+  --surface: #16161a;
+  --surface-2: #1f1f25;
+  --surface-3: #2b2b33;
+  --border: #2a2a31;
+  --text: #f2f2f4;
+  --text-dim: #a8a9b2;
+  --text-faint: #75767f;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.5), 0 10px 30px rgba(0, 0, 0, 0.45);
+  --scrim: rgba(0, 0, 0, 0.6);
+  --brand: #10b981;
+  color-scheme: dark;
+
+  --viz-h264: #3987e5;
+  --viz-vp9: #d95926;
+  --viz-av1: #199e70;
+  --viz-hevc: #c98500;
+}

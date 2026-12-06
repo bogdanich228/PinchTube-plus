@@ -1,0 +1,82 @@
+import { useEffect, useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import { api } from '../../shared/api/client';
+import { errorMessage } from '../../shared/api/errors';
+import { urls, type ActorDto } from '../../shared/api/types';
+import { Dialog, EmptyState, Spinner } from '../../shared/ui/Common';
+import { IconPlus, IconTrash } from '../../shared/ui/Icons';
+import { useApp } from '../auth/app-context';
+import { VideoBrowser } from '../library/VideoBrowser';
+import { useI18n } from '../../shared/i18n';
+
+const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+
+function ActorDialog({ actor, onSaved, onClose }: { actor?: ActorDto; onSaved: () => void; onClose: () => void }) {
+  const { t } = useI18n();
+  const [name, setName] = useState(actor?.name ?? '');
+  const [file, setFile] = useState<File | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const save = async () => {
+    setBusy(true); setError(null);
+    try {
+      const result = actor
+        ? await api.put<{ actor: ActorDto }>(`/api/actors/${actor.id}`, { name })
+        : await api.post<{ actor: ActorDto }>('/api/actors', { name });
+      if (file) await api.putFile(`/api/actors/${result.actor.id}/image`, file);
+      onSaved(); onClose();
+    } catch (err: unknown) { setError(errorMessage(err, t('catalog.people.saveFailed', { type: t('nav.actors') }))); }
+    finally { setBusy(false); }
+  };
+  return <Dialog title={actor ? t('catalog.people.editTitle', { type: t('nav.actors').toLowerCase() }) : t('catalog.people.create', { type: t('nav.actors').toLowerCase() })} onClose={onClose} width={480}>
+    {error ? <div className="notice error">{error}</div> : null}
+    <div className="field"><label htmlFor="actor-name">{t('catalog.people.name')}</label><input id="actor-name" className="input" value={name} maxLength={120} onChange={(e) => setName(e.target.value)} /></div>
+    <div className="field"><label htmlFor="actor-image">{t('catalog.people.photo')}</label><input id="actor-image" type="file" accept={IMAGE_TYPES.join(',')} onChange={(e) => {
+      const next = e.target.files?.[0] ?? null; if (next && !IMAGE_TYPES.includes(next.type)) { setError(t('catalog.people.invalidImage')); return; } setFile(next);
+    }} /><div className="hint">{t('catalog.people.imageHint')}</div></div>
+    <div className="download-actions" style={{ justifyContent: 'flex-end', marginTop: 12 }}><button className="btn" onClick={onClose}>{t('common.cancel')}</button><button className="btn primary" disabled={busy || !name.trim()} onClick={() => void save()}>{busy ? t('common.loading') : t('common.save')}</button></div>
+  </Dialog>;
+}
+
+export function Actors() {
+  const { t } = useI18n();
+  const { user } = useApp();
+  const [actors, setActors] = useState<ActorDto[] | null>(null);
+  const [editing, setEditing] = useState<ActorDto | null | undefined>(undefined);
+  const load = () => api.get<{ items: ActorDto[] }>('/api/actors').then((data) => setActors(data.items));
+  useEffect(() => { void load(); }, []);
+  const remove = async (actor: ActorDto) => { if (!window.confirm(t('catalog.people.deleteConfirm', { name: actor.name }))) return; await api.del(`/api/actors/${actor.id}`); await load(); };
+  if (!actors) return <Spinner center />;
+  return <div className="page actors-page">
+    <div className="section-head"><h1 className="page-title">{t('nav.actors')}</h1>{user?.isAdmin ? <button className="btn primary" onClick={() => setEditing(null)}><IconPlus /> {t('catalog.people.addActor')}</button> : null}</div>
+    {!actors.length ? <EmptyState title={t('catalog.people.noActors')} message={user?.isAdmin ? t('catalog.people.empty.admin', { type: t('nav.actors').toLowerCase() }) : t('catalog.people.noneAdded', { type: t('nav.actors').toLowerCase() })} /> : <div className="actor-grid">{actors.map((actor) => <article className="actor-card" key={actor.id}>
+      <Link className="actor-card-link" to={`/actor/${actor.id}`}><img src={urls.actorImage(actor.id, actor.imageVersion)} alt="" onError={(event) => { event.currentTarget.style.opacity = '0'; }} /><div><h2>{actor.name}</h2><p>{t('common.videos', { count: actor.videoCount ?? 0 })}</p></div></Link>
+      {user?.isAdmin ? <div className="actor-card-actions"><button className="btn" onClick={() => setEditing(actor)}>{t('catalog.people.edit')}</button><button className="icon-btn danger" title={t('catalog.people.deleteActor')} aria-label={t('catalog.people.deleteActor')} onClick={() => void remove(actor)}><IconTrash /></button></div> : null}
+    </article>)}</div>}
+    {editing !== undefined ? <ActorDialog actor={editing ?? undefined} onSaved={() => void load()} onClose={() => setEditing(undefined)} /> : null}
+  </div>;
+}
+
+/** One actor and every video in which they were assigned. */
+export function Actor() {
+  const { t } = useI18n();
+  const { id = '' } = useParams();
+  const [actor, setActor] = useState<ActorDto | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    api.get<{ actor: ActorDto }>(`/api/actors/${id}`).then((data) => { if (!cancelled) setActor(data.actor); }).catch((err) => {
+      if (!cancelled) setError(err?.message ?? 'Actor not found');
+    });
+    return () => { cancelled = true; };
+  }, [id]);
+  if (error) return <EmptyState title={t('catalog.people.unavailable', { type: t('nav.actors') })} message={error} />;
+  if (!actor) return <Spinner center />;
+  return <div>
+    <section className="actor-hero">
+      <img src={urls.actorImage(actor.id, actor.imageVersion)} alt="" onError={(event) => { event.currentTarget.style.opacity = '0'; }} />
+      <div><h1>{actor.name}</h1><p>{t('common.videos', { count: actor.videoCount ?? 0 })}</p></div>
+    </section>
+    <VideoBrowser actorId={actor.id} emptyTitle={t('catalog.people.noVideos', { type: t('nav.actors').toLowerCase() })} emptyMessage={t('catalog.people.assign', { type: t('nav.actors').toLowerCase() })} />
+  </div>;
+}

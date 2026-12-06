@@ -14,16 +14,17 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { paths } from '../config.js';
 
-let sharpModule: any = null;
+type SharpModule = typeof import('sharp');
+let sharpModule: SharpModule | null = null;
 let sharpChecked = false;
 
 /** The sharp library, or null if it cannot be loaded; checked only once. */
-function loadSharp(): any {
+function loadSharp(): SharpModule | null {
   if (sharpChecked) return sharpModule;
   sharpChecked = true;
   try {
     // Resolved lazily so a broken native build degrades to serving originals.
-    sharpModule = require('sharp');
+    sharpModule = require('sharp') as SharpModule;
   } catch {
     sharpModule = null;
   }

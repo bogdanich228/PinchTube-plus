@@ -11,6 +11,13 @@
 import { execFile } from 'node:child_process';
 import { config } from '../config.js';
 
+let log: { warn: (message: string) => void } = { warn: () => {} };
+
+/** Supplies the application logger without coupling this helper to Fastify. */
+export function setFfprobeLogger(logger: typeof log): void {
+  log = logger;
+}
+
 /** What the scanner keeps from ffprobe's report. */
 export interface MediaInfo {
   duration: number | null;
@@ -24,6 +31,18 @@ export interface MediaInfo {
   /** Raw `chapters` array from ffprobe; parsed by library/chapters.ts. */
   chapters: unknown[];
 }
+
+interface ProbeStream {
+  codec_type?: string;
+  disposition?: { attached_pic?: number };
+  duration?: string;
+  width?: number;
+  height?: number;
+  avg_frame_rate?: string;
+  r_frame_rate?: string;
+  codec_name?: string;
+}
+interface ProbeData { streams?: ProbeStream[]; format?: { duration?: string; format_name?: string; bit_rate?: string }; chapters?: unknown[]; }
 
 /** Runs ffprobe and resolves with its output, giving up after 30 seconds. */
 function run(args: string[], timeoutMs = 30_000): Promise<string> {
@@ -58,19 +77,20 @@ export async function probe(file: string): Promise<MediaInfo | null> {
       '-show_chapters',
       file,
     ]);
-  } catch {
+  } catch (error: unknown) {
+    log.warn(`ffprobe: could not inspect ${file}: ${error instanceof Error ? error.message : String(error)}`);
     return null;
   }
 
-  let data: any;
+  let data: ProbeData;
   try {
-    data = JSON.parse(stdout);
+    data = JSON.parse(stdout) as ProbeData;
   } catch {
     return null;
   }
 
   // The first real video stream (not embedded cover art) and the first audio stream.
-  const streams: any[] = Array.isArray(data?.streams) ? data.streams : [];
+  const streams = Array.isArray(data.streams) ? data.streams : [];
   const video = streams.find((s) => s.codec_type === 'video' && s.disposition?.attached_pic !== 1);
   const audio = streams.find((s) => s.codec_type === 'audio');
 

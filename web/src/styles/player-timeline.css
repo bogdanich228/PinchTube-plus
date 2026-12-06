@@ -1,0 +1,133 @@
+.player-scrub {
+  position: relative;
+  height: 22px;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  touch-action: none;
+}
+
+.player-scrub .track {
+  position: relative;
+  height: 4px;
+  width: 100%;
+  overflow: visible;
+  transition: height 0.12s;
+}
+
+.player-scrub:hover .track,
+.player-scrub.dragging .track {
+  height: 6px;
+}
+
+.player-scrub .seg {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.28);
+  overflow: hidden;
+  transition: transform 0.12s;
+}
+
+/* The hovered chapter stands proud, as on YouTube. */
+.player-scrub .track.chaptered .seg.hovered {
+  transform: scaleY(1.7);
+}
+
+/* SponsorBlock segments: a distinct tint so they read as "skippable". */
+.player-scrub .seg.sponsor {
+  background: color-mix(in srgb, var(--sponsor) 35%, transparent);
+}
+
+.player-scrub .seg.sponsor .played {
+  background: var(--sponsor);
+}
+
+.player-scrub .buffered,
+.player-scrub .played {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+}
+
+.player-scrub .buffered {
+  background: rgba(255, 255, 255, 0.4);
+}
+
+.player-scrub .played {
+  background: var(--accent);
+}
+
+/* Time and chapter under the pointer. */
+.scrub-tip {
+  position: absolute;
+  bottom: 22px;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  padding: 5px 9px;
+  border-radius: 6px;
+  background: rgba(20, 20, 24, 0.94);
+  color: #fff;
+  pointer-events: none;
+  white-space: nowrap;
+  max-width: 260px;
+  z-index: 3;
+}
+
+.scrub-tip-title {
+  font-size: 12.5px;
+  font-weight: 650;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 240px;
+}
+
+.scrub-tip-time {
+  font-size: 11.5px;
+  color: rgba(255, 255, 255, 0.7);
+  font-variant-numeric: tabular-nums;
+}
+
+.player-chapter {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 650;
+  margin-left: 4px;
+}
+
+.player-chapter .dot {
+  color: rgba(255, 255, 255, 0.55);
+}
+
+@media (max-width: 639px) {
+  .player-chapter {
+    display: none;
+  }
+}
+
+.player-scrub .knob {
+  position: absolute;
+  z-index: 2;
+  top: 50%;
+  width: 13px;
+  height: 13px;
+  border-radius: 999px;
+  background: var(--accent);
+  transform: translate(-50%, -50%) scale(0);
+  transition: transform 0.12s;
+}
+
+.player-scrub:hover .knob,
+.player-scrub.dragging .knob {
+  transform: translate(-50%, -50%) scale(1);
+}

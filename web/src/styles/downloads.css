@@ -1,0 +1,66 @@
+/* downloads: the dialog, progress bars and the "on this device" note -------- */
+.download-saved,
+.download-task {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 12px;
+}
+
+.download-saved > svg {
+  width: 22px;
+  height: 22px;
+  fill: var(--accent);
+  flex-shrink: 0;
+}
+
+.download-saved .grow,
+.download-task .grow,
+.download-task .download-task-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.download-saved .label,
+.download-task-text {
+  font-weight: 650;
+  font-size: 14px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.download-saved .hint,
+.download-task .hint {
+  font-size: 12.5px;
+  color: var(--text-dim);
+}
+
+.download-task.notice {
+  padding: 10px 12px;
+}
+
+.download-bar {
+  height: 4px;
+  border-radius: 999px;
+  background: var(--surface-3);
+  margin-top: 6px;
+  overflow: hidden;
+}
+
+.download-bar span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transition: width 0.3s ease;
+}
+
+.download-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 4px;
+}
+

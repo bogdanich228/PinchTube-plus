@@ -6,14 +6,14 @@
  * version, which hardware encoders it was built with, and whether a GPU
  * device was passed into the container, then tries a tiny real encode with
  * each. The results are shown under Settings → Transcoding
- * (routes/settings.ts), and chosenAccel() tells transcoder.ts which one to
+ * (routes/settings.ts), and chosenAccel() tells modules/transcode which one to
  * use, following the "Hardware acceleration" setting.
  */
 
 import fs from 'node:fs';
 import { execFile } from 'node:child_process';
 import { config } from '../config.js';
-import { getSettings } from '../settings.js';
+import { getSettings } from '../modules/settings/settings.service.js';
 
 /**
  * Hardware video encoding. Three routes are supported:
@@ -157,8 +157,8 @@ export async function detectHardware(): Promise<HwCapabilities> {
     const version = await run(['-hide_banner', '-version']);
     const match = version.match(/ffmpeg version (\S+)/i);
     next.ffmpegVersion = match ? match[1] : version.split('\n')[0]?.trim() || null;
-  } catch (err: any) {
-    next.error = `ffmpeg is not usable: ${err?.message ?? err}`;
+  } catch (err: unknown) {
+    next.error = `ffmpeg is not usable: ${err instanceof Error ? err.message : String(err)}`;
     caps = next;
     return caps;
   }

@@ -1,0 +1,29 @@
+# Dependencies and generated builds
+node_modules/
+server/node_modules/
+web/node_modules/
+server/dist/
+web/dist/
+
+# Runtime data and local media
+config/
+cache/
+data/
+media/
+.data/
+.cache/
+*.db
+*.db-wal
+*.db-shm
+*.log
+
+# Local Compose configuration and environment files
+.env
+.env.*
+!.env.example
+docker-compose.override.yml
+
+# Editor and operating-system files
+.DS_Store
+.idea/
+.vscode/

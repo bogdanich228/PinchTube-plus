@@ -13,11 +13,11 @@
  * lib/channel-edits.ts; nothing here writes to the media folder. Uploads are
  * decoded and re-encoded (media/images.ts), so only a plain JPEG made by the
  * server is ever kept or served. The web side is
- * web/src/components/ChannelEditDialog.tsx.
+ * web/src/features/catalog/ChannelEditDialog.tsx.
  */
 
 import type { FastifyInstance } from 'fastify';
-import { getChannel } from '../lib/videos.js';
+import { getChannel } from '../modules/catalog/catalog.service.js';
 import {
   CHANNEL_ART_KINDS,
   artTarget,
@@ -28,7 +28,7 @@ import {
   type ChannelArtKind,
   type ChannelEdit,
 } from '../lib/channel-edits.js';
-import { refreshChannel } from '../library/scanner.js';
+import { refreshChannel } from '../modules/library/scanner/scan-runner.js';
 import { BadImageError, saveChannelImage } from '../media/images.js';
 
 const MAX_TITLE_LENGTH = 200;
@@ -37,6 +37,17 @@ const MAX_PLOT_LENGTH = 20_000;
 const MAX_UPLOAD_BYTES = 15 * 1024 * 1024;
 /** The longest side an uploaded image is kept at, by kind. */
 const MAX_SIDE: Record<ChannelArtKind, number> = { poster: 1024, banner: 2560, fanart: 2560 };
+interface IdParams { id: string; }
+interface ArtworkParams extends IdParams { kind: string; }
+const CHANNEL_ART_KIND_SET: ReadonlySet<string> = new Set(CHANNEL_ART_KINDS);
+
+function isChannelArtKind(value: string): value is ChannelArtKind {
+  return CHANNEL_ART_KIND_SET.has(value);
+}
+
+function parseJsonObject(value: unknown): Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value) ? value : {};
+}
 
 export function registerChannelRoutes(app: FastifyInstance): void {
   // Image uploads arrive as the raw file rather than JSON.
@@ -45,18 +56,18 @@ export function registerChannelRoutes(app: FastifyInstance): void {
   );
 
   // Which parts have been edited, so the dialog knows what can be reset.
-  app.get('/api/channels/:id/edits', { config: { admin: true } }, async (request, reply) => {
-    const channel = getChannel(request.user!, String((request.params as any).id));
+  app.get<{ Params: IdParams }>('/api/channels/:id/edits', { config: { admin: true } }, async (request, reply) => {
+    const channel = getChannel(request.user!, request.params.id);
     if (!channel) return reply.code(404).send({ error: 'Channel not found' });
     return editSummary(channel.id);
   });
 
   // The title and description.
-  app.put('/api/channels/:id', { config: { admin: true } }, async (request, reply) => {
-    const channel = getChannel(request.user!, String((request.params as any).id));
+  app.put<{ Params: IdParams; Body: unknown }>('/api/channels/:id', { config: { admin: true } }, async (request, reply) => {
+    const channel = getChannel(request.user!, request.params.id);
     if (!channel) return reply.code(404).send({ error: 'Channel not found' });
 
-    const body = (request.body ?? {}) as Record<string, unknown>;
+    const body = parseJsonObject(request.body);
     const changes: Partial<ChannelEdit> = {};
 
     if (body.title === null) {
@@ -84,18 +95,20 @@ export function registerChannelRoutes(app: FastifyInstance): void {
   });
 
   // A new poster, banner or fanart.
-  app.put(
+  app.put<{ Params: ArtworkParams; Body: unknown }>(
     '/api/channels/:id/art/:kind',
     { config: { admin: true }, bodyLimit: MAX_UPLOAD_BYTES },
     async (request, reply) => {
-      const { id, kind } = request.params as any;
-      if (!CHANNEL_ART_KINDS.includes(kind)) return reply.code(400).send({ error: 'Unknown artwork type' });
-      const channel = getChannel(request.user!, String(id));
+      const { id, kind } = request.params;
+      if (!isChannelArtKind(kind)) {
+        return reply.code(400).send({ error: 'Unknown artwork type' });
+      }
+      const channel = getChannel(request.user!, id);
       if (!channel) return reply.code(404).send({ error: 'Channel not found' });
       if (!Buffer.isBuffer(request.body)) return reply.code(415).send({ error: 'Use a JPEG, PNG or WebP image' });
 
       try {
-        await saveChannelImage(request.body, artTarget(channel.id, kind), MAX_SIDE[kind as ChannelArtKind]);
+        await saveChannelImage(request.body, artTarget(channel.id, kind), MAX_SIDE[kind]);
       } catch (err) {
         if (err instanceof BadImageError) return reply.code(400).send({ error: err.message });
         throw err;
@@ -108,10 +121,12 @@ export function registerChannelRoutes(app: FastifyInstance): void {
   );
 
   // Back to the image in the channel's folder.
-  app.delete('/api/channels/:id/art/:kind', { config: { admin: true } }, async (request, reply) => {
-    const { id, kind } = request.params as any;
-    if (!CHANNEL_ART_KINDS.includes(kind)) return reply.code(400).send({ error: 'Unknown artwork type' });
-    const channel = getChannel(request.user!, String(id));
+  app.delete<{ Params: ArtworkParams }>('/api/channels/:id/art/:kind', { config: { admin: true } }, async (request, reply) => {
+    const { id, kind } = request.params;
+    if (!isChannelArtKind(kind)) {
+      return reply.code(400).send({ error: 'Unknown artwork type' });
+    }
+    const channel = getChannel(request.user!, id);
     if (!channel) return reply.code(404).send({ error: 'Channel not found' });
 
     removeChannelArt(channel.id, kind);

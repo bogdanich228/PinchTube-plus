@@ -1,0 +1,158 @@
+.player-buttons {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  color: #fff;
+}
+
+.pbtn {
+  width: 38px;
+  height: 38px;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  border-radius: 8px;
+  flex-shrink: 0;
+}
+
+.pbtn:hover {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.pbtn:disabled {
+  opacity: 0.35;
+  cursor: default;
+  background: none;
+}
+
+.pbtn svg {
+  width: 21px;
+  height: 21px;
+  fill: currentColor;
+}
+
+.pbtn.text {
+  width: auto;
+  padding: 0 9px;
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+
+.player-time {
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  padding: 0 8px;
+  color: rgba(255, 255, 255, 0.92);
+  white-space: nowrap;
+}
+
+.player-spacer {
+  flex: 1;
+}
+
+.volume-wrap {
+  display: none;
+  align-items: center;
+}
+
+@media (min-width: 700px) {
+  .volume-wrap {
+    display: flex;
+  }
+  .volume-wrap:hover .volume-slider,
+  .volume-slider:focus-within {
+    width: 74px;
+    opacity: 1;
+    margin-right: 6px;
+  }
+}
+
+.volume-slider {
+  width: 0;
+  opacity: 0;
+  transition: width 0.18s, opacity 0.18s;
+  accent-color: #fff;
+}
+
+.player-menu {
+  position: absolute;
+  right: 8px;
+  bottom: 58px;
+  min-width: 190px;
+  max-height: 60%;
+  overflow-y: auto;
+  background: rgba(20, 20, 24, 0.96);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 12px;
+  padding: 6px;
+  color: #fff;
+  z-index: 6;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
+}
+
+.player-menu .menu-head {
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.5);
+  font-weight: 700;
+  padding: 7px 10px 5px;
+}
+
+.player-menu button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  text-align: left;
+  padding: 9px 10px;
+  border-radius: 8px;
+  font-size: 13.5px;
+  color: #fff;
+}
+
+.player-menu button:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.player-menu button .tick {
+  width: 14px;
+  flex-shrink: 0;
+}
+
+.player-menu button .tick svg {
+  width: 14px;
+  height: 14px;
+  fill: var(--accent);
+}
+
+.player-menu button .sub {
+  margin-left: auto;
+  font-size: 11.5px;
+  color: rgba(255, 255, 255, 0.55);
+}
+
+/* The phone's combined menu: entries that open another menu, and the way back. */
+.player-menu .menu-link .menu-arrow {
+  width: 16px;
+  height: 16px;
+  fill: rgba(255, 255, 255, 0.55);
+  flex-shrink: 0;
+  margin-left: -4px;
+}
+
+.player-menu .menu-back {
+  font-weight: 700;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 8px 8px 0 0;
+  margin-bottom: 4px;
+}
+
+.player-menu .menu-back svg {
+  width: 18px;
+  height: 18px;
+  fill: currentColor;
+  margin-left: -4px;
+}

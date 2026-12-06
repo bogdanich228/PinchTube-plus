@@ -1,0 +1,83 @@
+/* the channel edit dialog ---------------------------------------------------- */
+textarea.input.channel-edit-plot {
+  height: 140px;
+  padding: 10px 12px;
+  resize: vertical;
+}
+
+.channel-edit-art {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 12px 0;
+  border-top: 1px solid var(--border);
+}
+
+.channel-edit-art .grow {
+  flex: 1;
+  min-width: 140px;
+}
+
+.channel-edit-art .label {
+  font-weight: 650;
+  font-size: 14px;
+}
+
+.channel-edit-art .hint {
+  font-size: 12.5px;
+  color: var(--text-dim);
+}
+
+.channel-edit-preview {
+  width: 96px;
+  height: 54px;
+  border-radius: 8px;
+  object-fit: cover;
+  background: var(--surface-2);
+  flex-shrink: 0;
+}
+
+.channel-edit-preview.round {
+  width: 54px;
+  border-radius: 999px;
+}
+
+.channel-edit-buttons {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.channel-icon-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(52px, 1fr));
+  gap: 8px;
+  padding-bottom: 12px;
+}
+
+.channel-icon-choice {
+  aspect-ratio: 1;
+  border-radius: 999px;
+  background: #000;
+  color: #fff;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--border);
+}
+
+.channel-icon-choice:hover:not(:disabled),
+.channel-icon-choice:focus-visible {
+  border-color: var(--accent);
+}
+
+.channel-icon-choice svg {
+  width: 62%;
+  height: 62%;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+

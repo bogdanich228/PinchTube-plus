@@ -21,6 +21,8 @@ const parser = new XMLParser({
   parseTagValue: false,
   parseAttributeValue: false,
 });
+type XmlNode = Record<string, unknown>;
+function isXmlNode(value: unknown): value is XmlNode { return typeof value === 'object' && value !== null && !Array.isArray(value); }
 
 /** The handful of named HTML codes that turn up in titles. */
 const NAMED_ENTITIES: Record<string, string> = {
@@ -54,7 +56,7 @@ function first(value: unknown): string | null {
   if (value === undefined || value === null) return null;
   if (Array.isArray(value)) return first(value[0]);
   if (typeof value === 'object') {
-    const text = (value as any)['#text'];
+    const text = (value as XmlNode)['#text'];
     return text === undefined ? null : decodeEntities(String(text)).trim() || null;
   }
   const s = decodeEntities(String(value)).trim();
@@ -98,6 +100,14 @@ export interface VideoNfo {
   actorIds?: string[];
   producerIds?: string[];
   tagIds?: string[];
+  /**
+   * Portable counterparts to the installation-local relation ids.  They are
+   * deliberately kept separate so older NFO readers can ignore them and a
+   * foreign id can never be trusted without an identity check.
+   */
+  actorNames?: string[];
+  producerNames?: string[];
+  tagNames?: string[];
 }
 
 /** Escapes text for the small XML documents we write ourselves. */
@@ -141,6 +151,9 @@ export function writeVideoNfo(file: string, value: VideoNfo): void {
     ['pinchtube-actor-id', value.actorIds],
     ['pinchtube-producer-id', value.producerIds],
     ['pinchtube-tag-id', value.tagIds],
+    ['pinchtube-actor-name', value.actorNames],
+    ['pinchtube-producer-name', value.producerNames],
+    ['pinchtube-tag-name', value.tagNames],
   ];
   const relationshipBody = relationships
     .filter(([, ids]) => ids !== undefined)
@@ -158,7 +171,7 @@ function values(value: unknown): string[] {
   if (value === undefined || value === null) return [];
   if (Array.isArray(value)) return value.flatMap(values);
   if (typeof value === 'object') {
-    const text = (value as any)['#text'];
+    const text = (value as XmlNode)['#text'];
     return text === undefined ? [] : values(text);
   }
   const text = decodeEntities(String(value)).trim();
@@ -174,9 +187,9 @@ export function readVideoNfo(file: string): VideoNfo | null {
     return null;
   }
 
-  let doc: any;
+  let doc: unknown;
   try {
-    doc = parser.parse(xml);
+    doc = parser.parse(xml) as unknown;
   } catch {
     return null;
   }
@@ -187,10 +200,11 @@ export function readVideoNfo(file: string): VideoNfo | null {
     doc?.movie ??
     doc?.musicvideo ??
     doc?.video ??
-    (typeof doc === 'object' ? Object.values(doc).find((v) => typeof v === 'object') : null);
-  if (!root || typeof root !== 'object') return null;
+    (isXmlNode(doc) ? Object.values(doc).find(isXmlNode) : null);
+  if (!isXmlNode(root) && !Array.isArray(root)) return null;
 
   const node = Array.isArray(root) ? root[0] : root;
+  if (!isXmlNode(node)) return null;
 
   return {
     title: first(node.title),
@@ -205,6 +219,9 @@ export function readVideoNfo(file: string): VideoNfo | null {
     actorIds: node['pinchtube-actor-id'] === undefined ? undefined : values(node['pinchtube-actor-id']),
     producerIds: node['pinchtube-producer-id'] === undefined ? undefined : values(node['pinchtube-producer-id']),
     tagIds: node['pinchtube-tag-id'] === undefined ? undefined : values(node['pinchtube-tag-id']),
+    actorNames: node['pinchtube-actor-name'] === undefined ? undefined : values(node['pinchtube-actor-name']),
+    producerNames: node['pinchtube-producer-name'] === undefined ? undefined : values(node['pinchtube-producer-name']),
+    tagNames: node['pinchtube-tag-name'] === undefined ? undefined : values(node['pinchtube-tag-name']),
   };
 }
 
@@ -226,16 +243,17 @@ export function readChannelNfo(file: string): ChannelNfo | null {
     return null;
   }
 
-  let doc: any;
+  let doc: unknown;
   try {
-    doc = parser.parse(xml);
+    doc = parser.parse(xml) as unknown;
   } catch {
     return null;
   }
 
-  const root = doc?.tvshow ?? doc?.show ?? (typeof doc === 'object' ? Object.values(doc).find((v) => typeof v === 'object') : null);
-  if (!root || typeof root !== 'object') return null;
+  const root = isXmlNode(doc) ? (doc.tvshow ?? doc.show ?? Object.values(doc).find(isXmlNode)) : null;
+  if (!isXmlNode(root) && !Array.isArray(root)) return null;
   const node = Array.isArray(root) ? root[0] : root;
+  if (!isXmlNode(node)) return null;
 
   return {
     title: first(node.title),

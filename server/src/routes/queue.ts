@@ -9,20 +9,15 @@
  *   POST   /api/queue/order        put it in a given order (not used by the
  *                                  web app at the moment, which uses /move)
  * Every change replies with the whole queue so the web app can redraw it.
- * The database work is in lib/videos.ts; the web side is
- * web/src/lib/queue-context.tsx and pages/Queue.tsx.
+ * Queue service owns persistence; the web side is the queue feature.
  */
 
 import type { FastifyInstance, FastifyRequest } from 'fastify';
-import {
-  addToQueue,
-  clearQueue,
-  getVideo,
-  listQueue,
-  moveInQueue,
-  removeFromQueue,
-  reorderQueue,
-} from '../lib/videos.js';
+import { getVideo } from '../modules/video/video.service.js';
+import { addToQueue, clearQueue, listQueue, moveInQueue, removeFromQueue, reorderQueue } from '../modules/queue/queue.service.js';
+
+interface QueueBody { videoId?: unknown; direction?: unknown; ids?: unknown; }
+interface QueueParams { videoId: string; }
 
 /** The signed-in user's queue, as every route here replies. */
 function queueOf(request: FastifyRequest) {
@@ -33,8 +28,8 @@ function queueOf(request: FastifyRequest) {
 export function registerQueueRoutes(app: FastifyInstance): void {
   app.get('/api/queue', async (request) => queueOf(request));
 
-  app.post('/api/queue', async (request, reply) => {
-    const body = (request.body ?? {}) as any;
+  app.post<{ Body: QueueBody }>('/api/queue', async (request, reply) => {
+    const body = request.body ?? {};
     const videoId = String(body.videoId ?? '');
     if (!getVideo(request.user!, videoId)) return reply.code(404).send({ error: 'Video not found' });
 
@@ -42,8 +37,8 @@ export function registerQueueRoutes(app: FastifyInstance): void {
     return queueOf(request);
   });
 
-  app.delete('/api/queue/:videoId', async (request) => {
-    const { videoId } = request.params as any;
+  app.delete<{ Params: QueueParams }>('/api/queue/:videoId', async (request) => {
+    const { videoId } = request.params;
     removeFromQueue(request.user!.id, String(videoId));
     return queueOf(request);
   });
@@ -53,8 +48,8 @@ export function registerQueueRoutes(app: FastifyInstance): void {
     return { items: [], count: 0 };
   });
 
-  app.post('/api/queue/move', async (request, reply) => {
-    const body = (request.body ?? {}) as any;
+  app.post<{ Body: QueueBody }>('/api/queue/move', async (request, reply) => {
+    const body = request.body ?? {};
     const videoId = String(body.videoId ?? '');
     const direction = Number(body.direction) < 0 ? -1 : 1;
     if (!videoId) return reply.code(400).send({ error: 'videoId is required' });
@@ -63,8 +58,8 @@ export function registerQueueRoutes(app: FastifyInstance): void {
     return queueOf(request);
   });
 
-  app.post('/api/queue/order', async (request, reply) => {
-    const body = (request.body ?? {}) as any;
+  app.post<{ Body: QueueBody }>('/api/queue/order', async (request, reply) => {
+    const body = request.body ?? {};
     if (!Array.isArray(body.ids)) return reply.code(400).send({ error: 'ids must be a list' });
     reorderQueue(request.user!.id, body.ids.slice(0, 10000).map(String));
     return queueOf(request);

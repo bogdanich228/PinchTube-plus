@@ -1,0 +1,16 @@
+/* Defined only inside the small-screen query so that, above it, each element
+   keeps whatever display its own rule sets (grid for .pbtn, and so on). */
+@media (max-width: 639px) {
+  .hide-sm {
+    display: none !important;
+  }
+}
+
+.mt-16 {
+  margin-top: 16px;
+}
+
+.muted {
+  color: var(--text-dim);
+}
+

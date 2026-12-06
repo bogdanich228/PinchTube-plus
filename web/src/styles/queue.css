@@ -1,0 +1,127 @@
+/* queue -------------------------------------------------------------------- */
+.badge {
+  margin-left: auto;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-contrast);
+  font-size: 11.5px;
+  font-weight: 700;
+  display: inline-grid;
+  place-items: center;
+}
+
+.tab-icon {
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+
+.tab-icon .dot {
+  position: absolute;
+  top: -1px;
+  right: -4px;
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--accent);
+}
+
+.queue-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.queue-item .queue-index {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-faint);
+  min-width: 20px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.queue-item .queue-thumb {
+  width: 160px;
+  flex-shrink: 0;
+}
+
+.queue-item .card-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.queue-item .order {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.queue-item .order button {
+  width: 24px;
+  height: 18px;
+  display: grid;
+  place-items: center;
+  border-radius: 4px;
+  color: var(--text-dim);
+}
+
+.queue-item .order button:hover:not(:disabled) {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.queue-item .order button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.queue-item .order svg {
+  width: 12px;
+  height: 12px;
+  fill: currentColor;
+}
+
+@media (max-width: 560px) {
+  .queue-item .queue-thumb {
+    width: 120px;
+  }
+  .queue-item .queue-index {
+    display: none;
+  }
+}
+
+/* A card while the queue is collecting videos. */
+.card.queueing .thumb {
+  outline: 2px dashed color-mix(in srgb, var(--accent) 55%, transparent);
+  outline-offset: -3px;
+}
+
+.card {
+  position: relative;
+}
+
+.queue-flag {
+  position: absolute;
+  z-index: 3;
+  top: 8px;
+  right: 8px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 700;
+  background: var(--accent);
+  color: var(--accent-contrast);
+  pointer-events: none;
+}
+
+.queue-flag.added {
+  background: rgba(0, 0, 0, 0.82);
+  color: #fff;
+}
+

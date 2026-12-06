@@ -15,19 +15,25 @@
  * converted to WebVTT (the only format browsers show).
  *
  * Access is checked on every request. Playlists come from media/hls.ts and
- * segments from media/transcoder.ts; the player is web/src/player/Player.tsx.
+ * segments from modules/transcode; the player is web/src/features/player/Player.tsx.
  */
 
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 import type { FastifyInstance } from 'fastify';
-import { getSettings, settingsFor } from '../settings.js';
-import { getVideo, parseSubtitles } from '../lib/videos.js';
+import { getSettings, settingsFor } from '../modules/settings/settings.service.js';
+import { getVideo } from '../modules/video/video.service.js';
+import { parseSubtitles } from '../modules/video/video.mapper.js';
 import { downloadName, sendMediaFile } from '../lib/send-file.js';
 import { allowOriginal, findRendition, renditionsFor, shortSide } from '../media/renditions.js';
 import { masterPlaylist, segmentCountFor, variantPlaylist } from '../media/hls.js';
-import { encodeStatus, ensureSegment, warmSegments, type TranscodeSource } from '../media/transcoder.js';
+import { encodeStatus, ensureSegment, warmSegments, type TranscodeSource } from '../modules/transcode/transcode.service.js';
+
+interface StreamParams { id: string; rendition?: string; segment?: string; file?: string; }
+interface StreamQuery { download?: string; }
+interface WarmBody { time?: unknown; }
+function errorText(error: unknown): string { return error instanceof Error ? error.message : String(error); }
 
 /** The type to declare for each video file extension when sending the original. */
 const CONTAINER_TYPES: Record<string, string> = {
@@ -55,8 +61,8 @@ function srtToVtt(input: string): string {
 export function registerStreamRoutes(app: FastifyInstance): void {
   // ---- direct play of the untouched file, with byte-range support ----------
   // ?download=1 saves it as a file instead (the Download button).
-  app.get('/api/stream/:id/original', async (request, reply) => {
-    const { id } = request.params as any;
+  app.get<{ Params: StreamParams; Querystring: StreamQuery }>('/api/stream/:id/original', async (request, reply) => {
+    const { id } = request.params;
     const row = getVideo(request.user!, String(id));
     if (!row) return reply.code(404).send({ error: 'Video not found' });
     if (!allowOriginal(settingsFor(request.user!.id).playback.maxQuality)) {
@@ -65,14 +71,14 @@ export function registerStreamRoutes(app: FastifyInstance): void {
 
     const extension = path.extname(row.path).toLowerCase();
     const contentType = CONTAINER_TYPES[extension] ?? 'application/octet-stream';
-    const saveAs = (request.query as any)?.download === '1' ? downloadName(row.title, extension.slice(1) || 'mp4') : undefined;
+    const saveAs = request.query?.download === '1' ? downloadName(row.title, extension.slice(1) || 'mp4') : undefined;
     return sendMediaFile(request, reply, row.path, contentType, saveAs);
   });
 
   // ---- HLS ----------------------------------------------------------------
   // The master playlist: which qualities this video can be played at, for this user.
-  app.get('/api/stream/:id/master.m3u8', async (request, reply) => {
-    const { id } = request.params as any;
+  app.get<{ Params: StreamParams }>('/api/stream/:id/master.m3u8', async (request, reply) => {
+    const { id } = request.params;
     const row = getVideo(request.user!, String(id));
     if (!row) return reply.code(404).send({ error: 'Video not found' });
     if (!row.duration) return reply.code(409).send({ error: 'Video duration is unknown — run a full rescan' });
@@ -84,8 +90,8 @@ export function registerStreamRoutes(app: FastifyInstance): void {
   });
 
   // One quality's playlist, listing every segment of the video.
-  app.get('/api/stream/:id/:rendition/index.m3u8', async (request, reply) => {
-    const { id, rendition } = request.params as any;
+  app.get<{ Params: StreamParams }>('/api/stream/:id/:rendition/index.m3u8', async (request, reply) => {
+    const { id, rendition } = request.params;
     const row = getVideo(request.user!, String(id));
     if (!row) return reply.code(404).send({ error: 'Video not found' });
     if (!row.duration) return reply.code(409).send({ error: 'Video duration is unknown — run a full rescan' });
@@ -97,8 +103,8 @@ export function registerStreamRoutes(app: FastifyInstance): void {
   });
 
   // One segment. Waits while the transcoder makes it if it is not ready yet.
-  app.get('/api/stream/:id/:rendition/:segment', async (request, reply) => {
-    const { id, rendition, segment } = request.params as any;
+  app.get<{ Params: StreamParams }>('/api/stream/:id/:rendition/:segment', async (request, reply) => {
+    const { id, rendition, segment } = request.params;
     const match = /^seg-(\d{5})\.ts$/.exec(String(segment));
     if (!match) return reply.code(404).send({ error: 'Not a segment' });
 
@@ -129,17 +135,17 @@ export function registerStreamRoutes(app: FastifyInstance): void {
       reply.header('Content-Length', String(stat.size));
       reply.header('Cache-Control', 'private, max-age=86400');
       return reply.send(fs.createReadStream(file));
-    } catch (err: any) {
-      request.log.warn(`segment ${index} of ${row.id}/${rend.id} failed: ${err?.message ?? err}`);
+    } catch (err: unknown) {
+      request.log.warn(`segment ${index} of ${row.id}/${rend.id} failed: ${errorText(err)}`);
       return reply.code(503).send({ error: 'Could not produce that segment' });
     }
   });
 
   // The player asks for this shortly before skipping a sponsor segment, so the
   // segments where playback lands are ready by the time it jumps there.
-  app.post('/api/stream/:id/:rendition/warm', async (request, reply) => {
-    const { id, rendition } = request.params as any;
-    const body = (request.body ?? {}) as any;
+  app.post<{ Params: StreamParams; Body: WarmBody }>('/api/stream/:id/:rendition/warm', async (request, reply) => {
+    const { id, rendition } = request.params;
+    const body = request.body ?? {};
     const row = getVideo(request.user!, String(id));
     if (!row) return reply.code(404).send({ error: 'Video not found' });
     if (!row.duration) return reply.code(409).send({ error: 'Video duration is unknown' });
@@ -160,8 +166,8 @@ export function registerStreamRoutes(app: FastifyInstance): void {
   });
 
   // What the encoder is doing, for the player's "Stats for nerds" panel.
-  app.get('/api/stream/:id/:rendition/status', async (request, reply) => {
-    const { id, rendition } = request.params as any;
+  app.get<{ Params: StreamParams }>('/api/stream/:id/:rendition/status', async (request, reply) => {
+    const { id, rendition } = request.params;
     const row = getVideo(request.user!, String(id));
     if (!row) return reply.code(404).send({ error: 'Video not found' });
     const rend = findRendition(String(rendition));
@@ -171,9 +177,9 @@ export function registerStreamRoutes(app: FastifyInstance): void {
   });
 
   // ---- sidecar subtitles, always served as WebVTT --------------------------
-  app.get('/api/stream/:id/subtitles/:file', async (request, reply) => {
-    const params = request.params as any;
-    const row = getVideo(request.user!, String(params.id));
+  app.get<{ Params: StreamParams }>('/api/stream/:id/subtitles/:file', async (request, reply) => {
+    const params = request.params;
+    const row = getVideo(request.user!, params.id);
     if (!row) return reply.code(404).send({ error: 'Video not found' });
 
     const tracks = parseSubtitles(row.subtitles);

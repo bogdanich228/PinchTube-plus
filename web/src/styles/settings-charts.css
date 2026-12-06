@@ -1,0 +1,236 @@
+/* size charts -------------------------------------------------------------- */
+.viz-panel {
+  margin-top: 18px;
+  padding-top: 18px;
+  border-top: 1px solid var(--border);
+}
+
+.viz-root {
+  position: relative;
+}
+
+.viz-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.viz-title {
+  font-size: 11.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: var(--text-faint);
+  font-weight: 700;
+}
+
+/* The one hero figure in the section: large, proportional figures, same face. */
+.viz-hero {
+  font-size: 30px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  margin-top: 2px;
+}
+
+.viz-sub {
+  font-size: 12.5px;
+  color: var(--text-dim);
+  margin-top: 2px;
+}
+
+.viz-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin-bottom: 12px;
+  font-size: 12.5px;
+  color: var(--text-dim);
+}
+
+.viz-key {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.viz-swatch {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  flex-shrink: 0;
+}
+
+.viz-h264 {
+  background: var(--viz-h264);
+}
+.viz-vp9 {
+  background: var(--viz-vp9);
+}
+.viz-av1 {
+  background: var(--viz-av1);
+}
+.viz-hevc {
+  background: var(--viz-hevc);
+}
+.viz-other {
+  background: var(--viz-other);
+}
+
+.viz-chart {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.viz-row {
+  display: grid;
+  grid-template-columns: minmax(90px, 150px) minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  min-height: 28px;
+  border-radius: 6px;
+  color: inherit;
+}
+
+/* Bar and its value travel together, so the number always sits at the tip. */
+.viz-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+a.viz-row:hover .viz-label,
+a.viz-row:focus-visible .viz-label {
+  color: var(--text);
+  text-decoration: underline;
+}
+
+.viz-label {
+  font-size: 13px;
+  color: var(--text-dim);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* The bar: <= 24px thick, square at the baseline, 4px rounded at the data end,
+   segments separated by a 2px gap of the surface showing through. */
+.viz-track {
+  display: flex;
+  gap: 2px;
+  height: 22px;
+  min-width: 4px;
+}
+
+.viz-seg {
+  display: block;
+  height: 100%;
+  min-width: 2px;
+  flex-basis: 0;
+  transition: filter 0.12s;
+}
+
+.viz-seg:last-child {
+  border-radius: 0 4px 4px 0;
+}
+
+.viz-seg:hover {
+  filter: brightness(1.15);
+}
+
+.viz-value {
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.viz-section-title {
+  font-size: 13px;
+  font-weight: 700;
+  margin: 22px 0 8px;
+}
+
+.viz-chart-small .viz-track {
+  height: 16px;
+}
+
+.viz-chart-small .viz-row {
+  min-height: 22px;
+}
+
+.viz-row-static {
+  cursor: default;
+}
+
+.viz-tip {
+  position: absolute;
+  z-index: 5;
+  transform: translate(12px, 12px);
+  pointer-events: none;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 7px 10px;
+  box-shadow: var(--shadow);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-width: 260px;
+}
+
+.viz-tip strong {
+  font-size: 14px;
+}
+
+.viz-tip span {
+  font-size: 12px;
+  color: var(--text-dim);
+}
+
+.viz-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.viz-table th,
+.viz-table td {
+  text-align: right;
+  padding: 7px 10px;
+  border-bottom: 1px solid var(--border);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.viz-table th:first-child,
+.viz-table td:first-child {
+  text-align: left;
+}
+
+.viz-table th {
+  font-size: 11.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-faint);
+}
+
+.viz-table .viz-total td {
+  border-top: 2px solid var(--border);
+  border-bottom: none;
+}
+
+@media (max-width: 560px) {
+  .viz-row {
+    grid-template-columns: minmax(70px, 100px) minmax(0, 1fr);
+  }
+  .viz-hero {
+    font-size: 26px;
+  }
+}
+
+/* utilities ---------------------------------------------------------------- */

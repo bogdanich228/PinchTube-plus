@@ -7,9 +7,9 @@
  *     "[SponsorBlock]: Sponsor"); these are marked kind 'sponsor'
  *   - otherwise, timestamps listed in the video's description, using the
  *     same rules YouTube uses to decide a description has chapters
- * scanner.ts calls these while scanning and stores the result as JSON on the
- * video. The web app draws them on the progress bar (web/src/lib/chapters.ts
- * and player/Player.tsx).
+ * The library scanner calls these while scanning and stores the result as JSON
+ * on the video. The web app draws them on the progress bar
+ * (web/src/shared/utils/chapters.ts and features/player/Player.tsx).
  */
 
 export interface Chapter {
@@ -22,6 +22,10 @@ export interface Chapter {
 
 const SPONSORBLOCK_PREFIX = /^\[SponsorBlock\]:\s*/i;
 const MIN_CHAPTER_SECONDS = 1;
+
+function objectValue(value: unknown): Record<string, unknown> | null {
+  return typeof value === 'object' && value !== null && !Array.isArray(value) ? value : null;
+}
 
 /**
  * Sorts chapters that only have start times, gives each one an end (the next
@@ -46,13 +50,15 @@ function finalise(raw: { start: number; title: string; kind: Chapter['kind'] }[]
 export function chaptersFromProbe(raw: unknown, duration: number | null): Chapter[] {
   if (!Array.isArray(raw)) return [];
   const entries = raw
-    .map((entry: any) => {
-      const start = Number(entry?.start_time);
-      const end = Number(entry?.end_time);
-      const rawTitle = String(entry?.tags?.title ?? '').trim();
+    .map((entry, index) => {
+      const chapter = objectValue(entry);
+      const tags = objectValue(chapter?.tags);
+      const start = Number(chapter?.start_time);
+      const end = Number(chapter?.end_time);
+      const rawTitle = typeof tags?.title === 'string' ? tags.title.trim() : '';
       const sponsor = SPONSORBLOCK_PREFIX.test(rawTitle);
-      const title = rawTitle.replace(SPONSORBLOCK_PREFIX, '') || `Chapter ${raw.indexOf(entry) + 1}`;
-      return { start, end, title, kind: (sponsor ? 'sponsor' : 'chapter') as Chapter['kind'] };
+      const title = rawTitle.replace(SPONSORBLOCK_PREFIX, '') || `Chapter ${index + 1}`;
+      return { start, end, title, kind: sponsor ? 'sponsor' as const : 'chapter' as const };
     })
     .filter((c) => Number.isFinite(c.start));
 

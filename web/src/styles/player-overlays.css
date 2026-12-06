@@ -1,0 +1,88 @@
+.player-overlay {
+  position: absolute;
+  inset: 0;
+  /* Must not intercept taps aimed at the centre play button underneath. */
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  opacity: 0;
+  transition: opacity 0.2s;
+  background: linear-gradient(
+    to top,
+    rgba(0, 0, 0, 0.75) 0%,
+    rgba(0, 0, 0, 0.25) 26%,
+    transparent 50%
+  );
+}
+
+.player-overlay.visible {
+  opacity: 1;
+}
+
+.player-center {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+
+.player-center.visible {
+  opacity: 1;
+}
+
+.player-bigplay {
+  width: 64px;
+  height: 64px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(6px);
+  display: grid;
+  place-items: center;
+  pointer-events: auto;
+  transition: transform 0.15s, background 0.15s;
+}
+
+.player-bigplay:hover {
+  transform: scale(1.06);
+  background: rgba(0, 0, 0, 0.7);
+}
+
+.player-bigplay svg {
+  width: 28px;
+  height: 28px;
+  fill: #fff;
+}
+
+.player-controls {
+  padding: 0 10px 8px;
+  position: relative;
+  z-index: 2;
+  pointer-events: auto;
+}
+
+@media (pointer: coarse) {
+  .player.fullscreen.fs-notice .player-controls {
+    padding-bottom: 68px;
+  }
+}
+
+/* In landscape the screen is short, so the same offset would push the bar a
+   third of the way up. */
+@media (pointer: coarse) and (orientation: landscape) {
+  .player.fullscreen.fs-notice .player-controls {
+    padding-bottom: 44px;
+  }
+}
+
+/* A phone held sideways is shorter than a 16:9 box is tall, which would push
+   the controls off the bottom of the screen. */
+@media (orientation: landscape) and (max-height: 520px) {
+  .player:not(.fullscreen) {
+    max-height: 78dvh;
+  }
+}
+

@@ -16,8 +16,8 @@
 
 import crypto from 'node:crypto';
 import type { FastifyReply, FastifyRequest } from 'fastify';
-import { db } from './db.js';
 import { config } from './config.js';
+import * as repository from './modules/auth/auth.repository.js';
 
 // ---- passwords --------------------------------------------------------------
 
@@ -81,19 +81,7 @@ export interface User {
 }
 
 /** A row of the users table as SQLite returns it. */
-interface UserRow {
-  id: number;
-  username: string;
-  password_hash: string;
-  is_admin: number;
-  all_channels: number;
-  totp_enabled: number;
-  totp_secret: string | null;
-  totp_recovery: string | null;
-  totp_last_step: number | null;
-  created_at: number;
-  last_active: number | null;
-}
+export type UserRow = repository.UserRow;
 
 /** Turns a database row into a User, leaving out the password and 2FA secrets. */
 function toUser(row: UserRow): User {
@@ -106,15 +94,9 @@ function toUser(row: UserRow): User {
   };
 }
 
-export function userCount(): number {
-  const row = db.prepare('SELECT COUNT(*) AS n FROM users').get() as { n: number };
-  return row.n;
-}
+export const userCount = repository.userCount;
 
-export function adminCount(): number {
-  const row = db.prepare('SELECT COUNT(*) AS n FROM users WHERE is_admin = 1').get() as { n: number };
-  return row.n;
-}
+export const adminCount = repository.adminCount;
 
 /** True until the first account is created. */
 export function setupRequired(): boolean {
@@ -123,19 +105,16 @@ export function setupRequired(): boolean {
 
 /** Adds an account. The caller checks the username is free and the password long enough. */
 export function createUser(username: string, password: string, isAdmin: boolean): User {
-  const info = db
-    .prepare('INSERT INTO users (username, password_hash, created_at, is_admin) VALUES (?, ?, ?, ?)')
-    .run(username, hashPassword(password), Date.now(), isAdmin ? 1 : 0);
-  return getUser(Number(info.lastInsertRowid))!;
+  return getUser(repository.createUser(username, hashPassword(password), Date.now(), isAdmin))!;
 }
 
 /** Looks an account up by name (ignoring case), including its secrets. */
 export function findUserRow(username: string): UserRow | undefined {
-  return db.prepare('SELECT * FROM users WHERE username = ?').get(username) as UserRow | undefined;
+  return repository.findUser(username);
 }
 
 export function getUserRow(id: number): UserRow | undefined {
-  return db.prepare('SELECT * FROM users WHERE id = ?').get(id) as UserRow | undefined;
+  return repository.getUser(id);
 }
 
 export function getUser(id: number): User | null {
@@ -144,7 +123,7 @@ export function getUser(id: number): User | null {
 }
 
 export function changePassword(userId: number, password: string): void {
-  db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(hashPassword(password), userId);
+  repository.changePassword(userId, hashPassword(password));
   // Force every device to sign in again after a password change.
   destroyUserSessions(userId);
 }
@@ -160,21 +139,19 @@ function hashToken(token: string): string {
 export function createSession(userId: number, userAgent: string | undefined): string {
   const token = crypto.randomBytes(32).toString('hex');
   const now = Date.now();
-  db.prepare(
-    'INSERT INTO sessions (token_hash, user_id, created_at, expires_at, user_agent) VALUES (?, ?, ?, ?, ?)',
-  ).run(hashToken(token), userId, now, now + SESSION_TTL_MS, userAgent?.slice(0, 300) ?? null);
-  db.prepare('UPDATE users SET last_active = ? WHERE id = ?').run(now, userId);
+  repository.createSession(hashToken(token), userId, now, now + SESSION_TTL_MS, userAgent?.slice(0, 300) ?? null);
+  repository.updateLastActive(userId, now);
   return token;
 }
 
 /** Signs one device out. */
 export function destroySession(token: string): void {
-  db.prepare('DELETE FROM sessions WHERE token_hash = ?').run(hashToken(token));
+  repository.deleteSession(hashToken(token));
 }
 
 /** Signs a user out everywhere. */
 export function destroyUserSessions(userId: number): void {
-  db.prepare('DELETE FROM sessions WHERE user_id = ?').run(userId);
+  repository.deleteUserSessions(userId);
 }
 
 /**
@@ -183,28 +160,22 @@ export function destroyUserSessions(userId: number): void {
  */
 export function sessionUser(token: string | undefined): User | null {
   if (!token) return null;
-  const row = db
-    .prepare(
-      `SELECT s.token_hash AS th, s.expires_at AS exp, u.*
-         FROM sessions s JOIN users u ON u.id = s.user_id
-        WHERE s.token_hash = ?`,
-    )
-    .get(hashToken(token)) as (UserRow & { th: string; exp: number }) | undefined;
+  const row = repository.sessionUser(hashToken(token));
   if (!row) return null;
   const now = Date.now();
   if (row.exp < now) {
-    db.prepare('DELETE FROM sessions WHERE token_hash = ?').run(row.th);
+    repository.deleteSession(row.th);
     return null;
   }
   if (row.last_active === null || now - row.last_active >= ACTIVITY_RESOLUTION_MS) {
-    db.prepare('UPDATE users SET last_active = ? WHERE id = ?').run(now, row.id);
+    repository.updateLastActive(row.id, now);
   }
   return toUser(row);
 }
 
 /** Deletes expired sessions; run at startup and daily. */
 export function pruneSessions(): void {
-  db.prepare('DELETE FROM sessions WHERE expires_at < ?').run(Date.now());
+  repository.pruneSessions(Date.now());
 }
 
 /**

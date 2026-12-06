@@ -1,0 +1,52 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { api } from '../../../shared/api/client';
+import type { WatchPayload } from '../../../shared/api/types';
+import { useI18n } from '../../../shared/i18n';
+
+/** Loads the watch payload and owns the watched/progress mutations for one video. */
+export function useWatchVideoData(id: string, setExpanded: (expanded: boolean) => void) {
+  const { t } = useI18n();
+  const tRef = useRef(t);
+  tRef.current = t;
+  const [data, setData] = useState<WatchPayload | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [watched, setWatched] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    setData(null);
+    setError(null);
+    setExpanded(false);
+    window.scrollTo({ top: 0 });
+
+    api
+      .get<WatchPayload>(`/api/videos/${id}`)
+      .then((payload) => {
+        if (cancelled) return;
+        setData(payload);
+        setWatched(payload.video.progress.watched);
+      })
+      .catch((err) => {
+        if (!cancelled) setError(err?.message ?? tRef.current('watch.loadFailed'));
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [id]);
+
+  const onProgress = useCallback(
+    (position: number, duration: number) => {
+      void api.postKeepalive(`/api/videos/${id}/progress`, { position, duration }).catch(() => {});
+    },
+    [id],
+  );
+
+  const toggleWatched = async () => {
+    const value = !watched;
+    setWatched(value);
+    await api.post(`/api/videos/${id}/watched`, { watched: value }).catch(() => {});
+  };
+
+  return { data, setData, error, watched, setWatched, onProgress, toggleWatched };
+}

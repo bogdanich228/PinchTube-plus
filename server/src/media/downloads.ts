@@ -20,7 +20,7 @@ import { spawn, type ChildProcess } from 'node:child_process';
 import { config, paths } from '../config.js';
 import type { Rendition } from './renditions.js';
 import { isAudioOnly } from './renditions.js';
-import { accelFor, hwDecodeArgs, markHardwareFailed, videoEncodeArgs, type TranscodeSource } from './transcoder.js';
+import { accelFor, hwDecodeArgs, markHardwareFailed, videoEncodeArgs, type TranscodeSource } from '../modules/transcode/transcode.service.js';
 
 /** How long a finished copy is kept after it was made. */
 const KEEP_MS = 24 * 60 * 60 * 1000;
@@ -64,7 +64,9 @@ export class DownloadsBusyError extends Error {}
 
 const tasks = new Map<string, Task>();
 let sweeper: NodeJS.Timeout | null = null;
-let log: { info: (m: string) => void; warn: (m: string) => void } = { info: () => {}, warn: () => {} };
+let log: { info: (m: string) => void; warn: (m: string) => void; error: (m: string) => void } = {
+  info: () => {}, warn: () => {}, error: () => {},
+};
 
 /** index.ts hands over the server's logger. */
 export function setDownloadLogger(logger: typeof log): void {
@@ -248,7 +250,9 @@ function start(task: Task): void {
     } else {
       fail(task, stderr.trim().split('\n').pop() || `ffmpeg exited with code ${code}`);
     }
-    await fsp.rm(task.tmp, { force: true }).catch(() => {});
+    await fsp.rm(task.tmp, { force: true }).catch((error: unknown) => {
+      log.warn(`download: could not remove temporary file for ${task.key}: ${error instanceof Error ? error.message : String(error)}`);
+    });
     pump();
   });
 }

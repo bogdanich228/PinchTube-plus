@@ -13,12 +13,15 @@
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
-import { db } from '../db.js';
-import { canSeeChannelArt, canSeeVideo, channelArtwork } from '../lib/videos.js';
+import { canSeeChannelArt, canSeeVideo, getThumbnailSource } from '../modules/video/video.service.js';
+import { channelArtwork } from '../modules/catalog/catalog.service.js';
+import { personImagePath } from '../modules/people/people.service.js';
 import { contentTypeFor, normaliseWidth, resizedImage } from '../media/images.js';
 import { posterForVideo } from '../media/poster.js';
-import { paths } from '../config.js';
-import path from 'node:path';
+
+interface IdParams { id: string; }
+interface ChannelArtworkParams extends IdParams { kind: string; }
+interface WidthQuery { w?: unknown; }
 
 /** Sends an artwork file resized to the requested width, with caching headers. */
 async function sendImage(
@@ -58,56 +61,46 @@ async function sendImage(
 }
 
 export function registerImageRoutes(app: FastifyInstance): void {
-  app.get('/api/images/actors/:id', async (request, reply) => {
-    const id = String((request.params as any).id);
-    const actor = db.prepare('SELECT image_version FROM actors WHERE id = ?').get(id) as { image_version: number } | undefined;
-    if (!actor) return reply.code(404).send({ error: 'Actor not found' });
-    return sendImage(request, reply, path.join(paths.actorImages, `${id}.jpg`), null, 300);
+  app.get<{ Params: IdParams }>('/api/images/actors/:id', async (request, reply) => {
+    const { id } = request.params;
+    const source = personImagePath(request.user!, 'actor', id);
+    if (!source) return reply.code(404).send({ error: 'Actor not found' });
+    return sendImage(request, reply, source, null, 300);
   });
 
-  app.get('/api/images/producers/:id', async (request, reply) => {
-    const id = String((request.params as any).id);
-    const producer = db.prepare('SELECT image_version FROM producers WHERE id = ?').get(id) as { image_version: number } | undefined;
-    if (!producer) return reply.code(404).send({ error: 'Producer not found' });
-    return sendImage(request, reply, path.join(paths.producerImages, `${id}.jpg`), null, 300);
+  app.get<{ Params: IdParams }>('/api/images/producers/:id', async (request, reply) => {
+    const { id } = request.params;
+    const source = personImagePath(request.user!, 'producer', id);
+    if (!source) return reply.code(404).send({ error: 'Producer not found' });
+    return sendImage(request, reply, source, null, 300);
   });
 
   // A video's thumbnail: its own image file, else a frame from the video, else the channel poster.
-  app.get('/api/images/video/:id/thumb', async (request, reply) => {
-    const { id } = request.params as any;
-    const row = db
-      .prepare('SELECT thumb, channel_id, path, duration, mtime FROM videos WHERE id = ?')
-      .get(String(id)) as
-      | {
-          thumb: string | null;
-          channel_id: string;
-          path: string;
-          duration: number | null;
-          mtime: number | null;
-        }
-      | undefined;
-    if (!row || !canSeeVideo(request.user!, String(id))) {
+  app.get<{ Params: IdParams; Querystring: WidthQuery }>('/api/images/video/:id/thumb', async (request, reply) => {
+    const { id } = request.params;
+    const row = getThumbnailSource(id);
+    if (!row || !canSeeVideo(request.user!, id)) {
       return reply.code(404).send({ error: 'Video not found' });
     }
 
     let source = row.thumb;
     if (!source) {
-      source = await posterForVideo(String(id), row.path, row.duration, row.mtime);
+      source = await posterForVideo(id, row.path, row.duration, row.mtime);
     }
     // Last resort is the channel poster, so cards never render as empty boxes.
     if (!source) source = channelArtwork(row.channel_id, 'poster');
 
-    return sendImage(request, reply, source, (request.query as any)?.w);
+    return sendImage(request, reply, source, request.query?.w);
   });
 
   // A channel's poster, banner or fanart (background).
-  app.get('/api/images/channel/:id/:kind', async (request, reply) => {
-    const { id, kind } = request.params as any;
+  app.get<{ Params: ChannelArtworkParams; Querystring: WidthQuery }>('/api/images/channel/:id/:kind', async (request, reply) => {
+    const { id, kind } = request.params;
     if (kind !== 'poster' && kind !== 'banner' && kind !== 'fanart') {
       return reply.code(400).send({ error: 'Unknown artwork type' });
     }
-    if (!canSeeChannelArt(request.user!, String(id))) return reply.code(404).send({ error: 'No artwork' });
-    const source = channelArtwork(String(id), kind);
-    return sendImage(request, reply, source, (request.query as any)?.w, 300);
+    if (!canSeeChannelArt(request.user!, id)) return reply.code(404).send({ error: 'No artwork' });
+    const source = channelArtwork(id, kind);
+    return sendImage(request, reply, source, request.query?.w, 300);
   });
 }
