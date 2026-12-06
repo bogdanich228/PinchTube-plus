@@ -454,3 +454,10 @@ Until these capabilities are implemented, they should be treated as directions f
 
 **PinchTube+ is PinchTube for a library you want to curate, not merely watch.** It retains the convenience of home streaming and adds its own layer of meaning over files: who appears in a video, which project it belongs to, and which labels describe it best. As a result, a local folder of videos becomes a flexible, multilingual, manageable media library.
 -->
+
+
+## Contributors
+
+- [CosmicThing2](https://github.com/CosmicThing2) — Original PinchTube creator.
+- [bogdanich228](https://github.com/bogdanich228) — PinchTube+ creator and maintainer.
+- [OpenAI Codex](https://openai.com/codex/) — AI-assisted development, architectural refactoring and code improvements.
