@@ -32,6 +32,13 @@ This fork keeps the original PinchTube approach but adds more ways to organise a
   <img src="./img/shorts-pc.jpeg" width="676" alt="Страница тегов" />
 </p>
 
+## Shorts
+
+I'm currently working on short-form video playback. Some parts may look a bit janky right now, but the first working prototype is ready.
+On mobile, Shorts can be accessed through the All Videos tab or by opening any video marked as a Short. On desktop, things are much simpler, as Shorts has its own dedicated section.
+Metadata editing is not yet available in the mobile Shorts player. However, you can open the video in the regular player and edit its metadata there without changing its classification as a Short.
+The interface will be redesigned in the future. Swipe navigation is already available on mobile, although it still feels a bit janky — but it gets the job done.
+
 ## Теги (они работают скорее как ярлыки)
 
 Вы можете добавить до 50 тегов к одному видео и в дальнейшем на вкладке тего при желании посмотреть что то с таким тегом вы просто можете нажать на него.
