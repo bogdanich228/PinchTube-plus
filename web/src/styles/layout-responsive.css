@@ -22,6 +22,7 @@
     font-size: 14px;
     font-weight: 650;
     text-align: center;
+    white-space: nowrap;
   }
 
   .mobile-section-tabs a.active {
@@ -162,4 +163,3 @@
     transition: none !important;
   }
 }
-

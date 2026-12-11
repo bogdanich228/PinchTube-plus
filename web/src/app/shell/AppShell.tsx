@@ -37,6 +37,7 @@ import {
   IconQueueAdd,
   IconSearch,
   IconSettings,
+  IconFilm,
   IconShield,
   IconSun,
 } from '../../shared/ui/Icons';
@@ -45,7 +46,7 @@ import { LanguageMenu, LanguageMenuItem } from '../../shared/i18n/LanguageSelect
 import { useI18n, type TranslationKey } from '../../shared/i18n';
 import { DISPLAY_NAME } from '../../shared/brand';
 
-type OptionalSection = 'channels' | 'tags' | 'actors' | 'producers';
+type OptionalSection = 'channels' | 'tags' | 'actors' | 'producers' | 'shorts';
 
 /** The logo, sized for the header. */
 function BrandMark() {
@@ -57,6 +58,7 @@ const NAV = [
   { to: '/', label: 'nav.home', Icon: IconHome, end: true, tab: null },
   { to: '/history', label: 'nav.watchHistory', Icon: IconHistory, end: false, tab: null },
   { to: '/videos', label: 'nav.allVideos', Icon: IconGrid, end: false, tab: null },
+  { to: '/shorts', label: 'nav.shorts', Icon: IconFilm, end: false, tab: null, section: 'shorts' as OptionalSection },
   { to: '/channels', label: 'nav.channels', Icon: IconChannels, end: false, tab: null, section: 'channels' as OptionalSection },
   { to: '/queue', label: 'account.queue', Icon: IconQueue, end: false, tab: null },
   { to: '/playlists', label: 'nav.playlists', Icon: IconPlaylist, end: false, tab: null },
@@ -132,7 +134,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   // Theater only reshapes the layout on a watch page — elsewhere the nav stays put.
   const theaterLayout = theater && location.pathname.startsWith('/watch/');
   const mobileSection =
-    location.pathname.startsWith('/videos') || location.pathname.startsWith('/channel') || location.pathname.startsWith('/playlist')
+    location.pathname.startsWith('/videos') || location.pathname.startsWith('/shorts') || location.pathname.startsWith('/channel') || location.pathname.startsWith('/playlist')
       ? 'videos'
       : location.pathname.startsWith('/producer') || location.pathname.startsWith('/actor')
         ? 'library'
@@ -142,6 +144,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const actorsVisible = visibleSections?.actors !== false;
   const producersVisible = visibleSections?.producers !== false;
   const tagsVisible = visibleSections?.tags !== false;
+  const shortsVisible = visibleSections?.shorts !== false;
   const peopleVisible = actorsVisible || producersVisible;
 
   // Close the drawer on navigation, and whenever theater mode is left.
@@ -321,6 +324,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           {mobileSection === 'videos' ? (
             <>
               <Link to="/videos" className={location.pathname.startsWith('/videos') ? 'active' : ''}>{t('nav.allVideos')}</Link>
+              {shortsVisible ? <Link to="/shorts" className={location.pathname === '/shorts' ? 'active' : ''}>{t('nav.shorts')}</Link> : null}
               {channelsVisible ? <Link to="/channels" className={location.pathname.startsWith('/channel') ? 'active' : ''}>{t('nav.channels')}</Link> : null}
               <Link to="/playlists" className={location.pathname.startsWith('/playlist') ? 'active' : ''}>{t('nav.playlists')}</Link>
             </>
@@ -374,7 +378,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </nav>
 
         {/* ---- the current page ---- */}
-        <main className="main">{children}</main>
+        <main className={location.pathname === '/shorts' ? 'main shorts-main' : 'main'}>{children}</main>
       </div>
 
       {/* ---- phone tab bar ---- */}

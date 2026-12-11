@@ -1,4 +1,4 @@
-export const SCHEMA_VERSION = 12;
+export const SCHEMA_VERSION = 13;
 
 export const CHANNEL_EDITS_TABLE = `
     CREATE TABLE IF NOT EXISTS channel_edits (
@@ -73,12 +73,13 @@ export const SCHEMA = `
       path TEXT NOT NULL UNIQUE, dir TEXT NOT NULL, rel_path TEXT NOT NULL, season TEXT, title TEXT NOT NULL,
       plot TEXT, aired INTEGER, duration REAL, width INTEGER, height INTEGER, fps REAL, vcodec TEXT,
       acodec TEXT, container TEXT, bitrate INTEGER, size INTEGER, mtime INTEGER, thumb TEXT, subtitles TEXT,
-      youtube_id TEXT, source_url TEXT, chapters TEXT, added_at INTEGER NOT NULL, last_seen INTEGER NOT NULL
+      youtube_id TEXT, source_url TEXT, chapters TEXT, short_mode TEXT NOT NULL DEFAULT 'auto', added_at INTEGER NOT NULL, last_seen INTEGER NOT NULL
     );
     CREATE INDEX IF NOT EXISTS idx_videos_aired ON videos(aired DESC);
     CREATE INDEX IF NOT EXISTS idx_videos_channel ON videos(channel_id, aired DESC);
     CREATE INDEX IF NOT EXISTS idx_videos_dir ON videos(dir);
     CREATE INDEX IF NOT EXISTS idx_videos_added ON videos(added_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_videos_short_mode ON videos(short_mode);
     CREATE TABLE IF NOT EXISTS progress (
       user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, video_id TEXT NOT NULL,
       position REAL NOT NULL DEFAULT 0, duration REAL NOT NULL DEFAULT 0, watched INTEGER NOT NULL DEFAULT 0,

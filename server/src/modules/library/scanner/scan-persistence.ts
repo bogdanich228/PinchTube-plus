@@ -12,16 +12,16 @@ const upsertChannel = db.prepare(`
     poster = excluded.poster, banner = excluded.banner, fanart = excluded.fanart,
     nfo_mtime = excluded.nfo_mtime, last_seen = excluded.last_seen
 `);
-const selectVideo = db.prepare('SELECT id, mtime, size, duration, chapters FROM videos WHERE id = ?');
+const selectVideo = db.prepare('SELECT id, mtime, size, duration, chapters, short_mode FROM videos WHERE id = ?');
 const insertVideo = db.prepare(`
   INSERT INTO videos (
     id, channel_id, path, dir, rel_path, season, title, plot, aired,
     duration, width, height, fps, vcodec, acodec, container, bitrate,
-    size, mtime, thumb, subtitles, youtube_id, source_url, chapters, added_at, last_seen
+    size, mtime, thumb, subtitles, youtube_id, source_url, chapters, short_mode, added_at, last_seen
   ) VALUES (
     @id, @channel_id, @path, @dir, @rel_path, @season, @title, @plot, @aired,
     @duration, @width, @height, @fps, @vcodec, @acodec, @container, @bitrate,
-    @size, @mtime, @thumb, @subtitles, @youtube_id, @source_url, @chapters, @added_at, @last_seen
+    @size, @mtime, @thumb, @subtitles, @youtube_id, @source_url, @chapters, @short_mode, @added_at, @last_seen
   )
   ON CONFLICT(id) DO UPDATE SET
     channel_id = excluded.channel_id, path = excluded.path, dir = excluded.dir,
@@ -34,7 +34,7 @@ const insertVideo = db.prepare(`
     bitrate = COALESCE(excluded.bitrate, videos.bitrate), size = excluded.size, mtime = excluded.mtime,
     thumb = excluded.thumb, subtitles = excluded.subtitles,
     youtube_id = COALESCE(excluded.youtube_id, videos.youtube_id), source_url = excluded.source_url,
-    chapters = COALESCE(excluded.chapters, videos.chapters), last_seen = excluded.last_seen
+    chapters = COALESCE(excluded.chapters, videos.chapters), short_mode = excluded.short_mode, last_seen = excluded.last_seen
 `);
 const touchVideosInDir = db.prepare('UPDATE videos SET last_seen = ? WHERE dir = ?');
 const upsertScanDir = db.prepare(`

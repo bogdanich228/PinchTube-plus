@@ -1,7 +1,7 @@
 export type HomeRowId = 'continue' | 'recent' | 'random' | 'channels';
 
 export type CardSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl';
-export type OptionalNavigationSection = 'channels' | 'tags' | 'actors' | 'producers';
+export type OptionalNavigationSection = 'channels' | 'tags' | 'actors' | 'producers' | 'shorts';
 
 export interface HomeRow {
   id: HomeRowId;
@@ -78,4 +78,5 @@ export interface AppSettings {
     autoDeleteWatchedDownloads: boolean;
     autoDeleteSince: number;
   };
+  shorts: { autoClassifyVertical: boolean };
 }

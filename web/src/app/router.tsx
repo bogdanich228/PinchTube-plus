@@ -18,9 +18,10 @@ import { SettingsPage } from '../features/settings/SettingsPage';
 import { Tag, Tags, UntaggedVideos } from '../features/catalog/Tags';
 import { Search, Videos } from '../features/library/Videos';
 import { Watch } from '../features/watch/Watch';
+import { Shorts } from '../features/shorts/Shorts';
 import { useVisibleSections } from '../features/auth/useVisibleSections';
 
-function VisibleSection({ section, children }: { section: 'channels' | 'tags' | 'actors' | 'producers'; children: ReactNode }) {
+function VisibleSection({ section, children }: { section: 'channels' | 'tags' | 'actors' | 'producers' | 'shorts'; children: ReactNode }) {
   const visible = useVisibleSections();
   return visible[section] ? children : <Navigate to="/videos" replace />;
 }
@@ -38,6 +39,7 @@ export function AppRouter() {
       <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/videos" element={<Videos />} />
+        <Route path="/shorts" element={<VisibleSection section="shorts"><Shorts /></VisibleSection>} />
         <Route path="/history" element={<History />} />
         <Route path="/channels" element={<VisibleSection section="channels"><Channels /></VisibleSection>} />
         <Route path="/channel/:id" element={<VisibleSection section="channels"><Channel /></VisibleSection>} />

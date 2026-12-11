@@ -35,6 +35,7 @@ import { cacheSizeBytes, clearImageCache } from '../media/cache.js';
 import { clearDownloads } from '../media/downloads.js';
 import { QUALITY_CHOICES } from '../media/renditions.js';
 import { libraryStats } from '../modules/library/library.service.js';
+import { classifyAllVertical } from '../modules/video/video.repository.js';
 
 export function registerSettingsRoutes(app: FastifyInstance): void {
   const adminOnly = { config: { admin: true } };
@@ -79,6 +80,8 @@ export function registerSettingsRoutes(app: FastifyInstance): void {
   });
 
   app.get('/api/settings/scan-status', adminOnly, async () => ({ scan: scanState }));
+
+  app.post('/api/settings/shorts/classify', adminOnly, async () => ({ processed: classifyAllVertical() }));
 
   // Checks a media folder path before it is saved, listing a few channel folders found there.
   app.get<{ Querystring: { path?: unknown } }>('/api/settings/validate-path', adminOnly, async (request) => {

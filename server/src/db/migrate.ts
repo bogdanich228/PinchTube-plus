@@ -79,18 +79,20 @@ function repairKnownSchema(database: Database.Database, databasePath: string): v
   addColumnIfMissing(database, 'producers', 'image_version', 'INTEGER NOT NULL DEFAULT 0');
   database.exec(TAGS_TABLE);
   addColumnIfMissing(database, 'videos', 'source_url', 'TEXT');
+  addColumnIfMissing(database, 'videos', 'short_mode', "TEXT NOT NULL DEFAULT 'auto'");
+  database.exec('CREATE INDEX IF NOT EXISTS idx_videos_short_mode ON videos(short_mode)');
 }
 
 function schemaNeedsRepair(database: Database.Database): boolean {
-  return !hasColumn(database, 'progress', 'watched_at') || !hasColumn(database, 'videos', 'source_url') ||
+  return !hasColumn(database, 'progress', 'watched_at') || !hasColumn(database, 'videos', 'source_url') || !hasColumn(database, 'videos', 'short_mode') ||
     !hasColumn(database, 'producers', 'image_version') ||
     ['channel_edits', 'actors', 'video_actors', 'producers', 'video_producers', 'tags', 'video_tags'].some((table) => !hasTable(database, table)) ||
-    ['idx_video_actors_video', 'idx_video_producers_video', 'idx_video_tags_video'].some((index) => !hasIndex(database, index));
+    ['idx_video_actors_video', 'idx_video_producers_video', 'idx_video_tags_video', 'idx_videos_short_mode'].some((index) => !hasIndex(database, index));
 }
 
 function assertCurrentSchema(database: Database.Database, databasePath: string): void {
   const requiredColumns: Record<string, string[]> = {
-    progress: ['watched_at'], videos: ['source_url'], channel_edits: ['channel_id', 'title', 'plot', 'art_version'],
+    progress: ['watched_at'], videos: ['source_url', 'short_mode'], channel_edits: ['channel_id', 'title', 'plot', 'art_version'],
     actors: ['id', 'name', 'image_version', 'created_at'], video_actors: ['video_id', 'actor_id', 'position'],
     producers: ['id', 'name', 'image_version', 'created_at'], video_producers: ['video_id', 'producer_id', 'position'],
     tags: ['id', 'name', 'created_at'], video_tags: ['video_id', 'tag_id', 'position'],
@@ -103,7 +105,7 @@ function assertCurrentSchema(database: Database.Database, databasePath: string):
       }
     }
   }
-  for (const index of ['idx_video_actors_video', 'idx_video_producers_video', 'idx_video_tags_video']) {
+  for (const index of ['idx_video_actors_video', 'idx_video_producers_video', 'idx_video_tags_video', 'idx_videos_short_mode']) {
     if (!hasIndex(database, index)) throw new Error(`The database in ${databasePath} has an unsafe schema: missing index ${index}.`);
   }
   for (const [table, primaryKey] of Object.entries({

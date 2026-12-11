@@ -76,6 +76,10 @@ const WARM_AHEAD_SECONDS = 30;
 const CUE_LINE = -3;
 const CUE_MIN_PX = 16;
 const CUE_MAX_PX = 56;
+// Shared by player remounts (including consecutive Shorts); browser autoplay
+// policy still decides whether a sound-enabled play request may proceed.
+let rememberedVolume = 1;
+let rememberedMuted = false;
 
 /** Which pop-up menu is open, if any. 'root' is the phone's combined menu. */
 type MenuTab = PlayerMenuTab;
@@ -130,8 +134,8 @@ export const Player = forwardRef<PlayerHandle, PlayerProps>(function Player(
   const [current, setCurrent] = useState(0);
   const [duration, setDuration] = useState(video.duration ?? 0);
   const [buffered, setBuffered] = useState(0);
-  const [volume, setVolume] = useState(1);
-  const [muted, setMuted] = useState(false);
+  const [volume, setVolume] = useState(rememberedVolume);
+  const [muted, setMuted] = useState(rememberedMuted);
   const [speed, setSpeed] = useState(1);
   const [captions, setCaptions] = useState<number>(playback.subtitlesDefault && video.subtitles.length ? 0 : -1);
   const [menu, setMenu] = useState<MenuTab>(null);
@@ -223,6 +227,8 @@ export const Player = forwardRef<PlayerHandle, PlayerProps>(function Player(
   const liftCues = useCallback(() => {
     const element = videoRef.current;
     if (!element) return;
+    element.volume = rememberedVolume;
+    element.muted = rememberedMuted;
     const tracks = element.textTracks;
     for (let i = 0; i < tracks.length; i++) {
       const cues = tracks[i].cues;
@@ -306,6 +312,8 @@ export const Player = forwardRef<PlayerHandle, PlayerProps>(function Player(
       if (fadeRef.current) return;
       setVolume(element.volume);
       setMuted(element.muted);
+      rememberedVolume = element.volume;
+      rememberedMuted = element.muted;
     };
     const onError = () => {
       // A codec the browser cannot decode: drop to the transcoded ladder.

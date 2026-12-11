@@ -25,6 +25,7 @@ export interface ExistingVideo {
   size: number;
   duration: number | null;
   chapters: string | null;
+  short_mode: 'auto' | 'short' | 'regular';
 }
 
 export interface VideoRow {
@@ -52,6 +53,7 @@ export interface VideoRow {
   youtube_id: string | null;
   source_url: string | null;
   chapters: string | null;
+  short_mode: 'auto' | 'short' | 'regular';
   added_at: number;
   last_seen: number;
 }

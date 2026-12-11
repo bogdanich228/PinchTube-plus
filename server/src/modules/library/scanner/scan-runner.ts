@@ -232,7 +232,7 @@ async function scanVideo(root: string, dir: string, channelId: string, season: s
     fps: info ? info.fps : null, vcodec: info ? info.vcodec : null, acodec: info ? info.acodec : null,
     container: info ? info.container : null, bitrate: info ? info.bitrate : null, size: stat.size, mtime,
     thumb: group.thumb || null, subtitles: group.subtitles.length ? JSON.stringify(group.subtitles) : null,
-    youtube_id: youtubeId, source_url: nfo?.sourceUrl ?? null, chapters, added_at: mtime, last_seen: startedAt,
+    youtube_id: youtubeId, source_url: nfo?.sourceUrl ?? null, chapters, short_mode: nfo?.shortMode ?? existing?.short_mode ?? 'auto', added_at: mtime, last_seen: startedAt,
   });
   restoreVideoRelationships(id, nfo);
   mirrorVideoRelationships(infoPath, id, nfo);

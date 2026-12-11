@@ -108,6 +108,8 @@ export interface VideoNfo {
   actorNames?: string[];
   producerNames?: string[];
   tagNames?: string[];
+  /** PinchTube classification override; omitted means automatic. */
+  shortMode?: 'auto' | 'short' | 'regular';
 }
 
 /** Escapes text for the small XML documents we write ourselves. */
@@ -155,11 +157,12 @@ export function writeVideoNfo(file: string, value: VideoNfo): void {
     ['pinchtube-producer-name', value.producerNames],
     ['pinchtube-tag-name', value.tagNames],
   ];
+  const shortMode = value.shortMode && value.shortMode !== 'auto' ? `  <pinchtube-short-mode>${value.shortMode}</pinchtube-short-mode>` : '';
   const relationshipBody = relationships
     .filter(([, ids]) => ids !== undefined)
     .flatMap(([name, ids]) => (ids ?? []).map((id) => `  <${name}>${xml(id)}</${name}>`))
     .join('\n');
-  const contents = [body, relationshipBody].filter(Boolean).join('\n');
+  const contents = [body, relationshipBody, shortMode].filter(Boolean).join('\n');
   fs.mkdirSync(path.dirname(file), { recursive: true });
   const temporary = `${file}.${process.pid}.${Date.now()}.tmp`;
   fs.writeFileSync(temporary, `<?xml version="1.0" encoding="UTF-8"?>\n<episodedetails>\n${contents}\n</episodedetails>\n`, 'utf8');
@@ -222,6 +225,7 @@ export function readVideoNfo(file: string): VideoNfo | null {
     actorNames: node['pinchtube-actor-name'] === undefined ? undefined : values(node['pinchtube-actor-name']),
     producerNames: node['pinchtube-producer-name'] === undefined ? undefined : values(node['pinchtube-producer-name']),
     tagNames: node['pinchtube-tag-name'] === undefined ? undefined : values(node['pinchtube-tag-name']),
+    ...(node['pinchtube-short-mode'] === undefined ? {} : { shortMode: first(node['pinchtube-short-mode']) === 'short' ? 'short' as const : first(node['pinchtube-short-mode']) === 'regular' ? 'regular' as const : 'auto' as const }),
   };
 }
 

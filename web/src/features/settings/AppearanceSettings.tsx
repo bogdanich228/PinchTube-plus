@@ -12,18 +12,10 @@ export function AppearanceSettings({ draft, update, setVisibleSections }: {
   const { t } = useI18n();
   const updateSection = (section: keyof AppSettings['appearance']['visibleSections'], value: boolean) => {
     const visibleSections = { ...draft.appearance.visibleSections, [section]: value };
-    update((current) => {
-      current.appearance.visibleSections = visibleSections;
-      return current;
-    });
     void setVisibleSections(visibleSections).catch(() => {});
   };
   const resetSections = () => {
-    const visibleSections = { channels: true, tags: true, actors: true, producers: true };
-    update((current) => {
-      current.appearance.visibleSections = visibleSections;
-      return current;
-    });
+    const visibleSections = { channels: true, tags: true, actors: true, producers: true, shorts: true };
     void setVisibleSections(visibleSections).catch(() => {});
   };
   return <>
@@ -82,6 +74,9 @@ export function AppearanceSettings({ draft, update, setVisibleSections }: {
           </Row>
           <Row label={t('nav.producers')}>
             <Toggle checked={draft.appearance.visibleSections.producers} onChange={(value) => updateSection('producers', value)} />
+          </Row>
+          <Row label={t('nav.shorts')}>
+            <Toggle checked={draft.appearance.visibleSections.shorts} onChange={(value) => updateSection('shorts', value)} />
           </Row>
         </div>
 

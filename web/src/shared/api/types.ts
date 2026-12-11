@@ -75,6 +75,8 @@ export interface VideoDto {
   sourceUrl: string | null;
   chapters: Chapter[];
   progress: { position: number; watched: boolean };
+  shortMode: 'auto' | 'short' | 'regular';
+  isShort: boolean;
 }
 
 export interface ActorDto {
@@ -203,6 +205,7 @@ export interface AppSettings {
       tags: boolean;
       actors: boolean;
       producers: boolean;
+      shorts: boolean;
     };
   };
   home: {
@@ -246,6 +249,7 @@ export interface AppSettings {
     autoDeleteWatchedDownloads: boolean;
     autoDeleteSince: number;
   };
+  shorts: { autoClassifyVertical: boolean };
 }
 
 /** A partial settings document accepted by PUT /api/settings. */

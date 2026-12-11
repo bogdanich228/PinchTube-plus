@@ -3,6 +3,7 @@ import { api } from '../../shared/api/client';
 import { errorMessage } from '../../shared/api/errors';
 import { urls, type ActorDto, type ProducerDto, type TagDto, type VideoDto } from '../../shared/api/types';
 import { useVisibleSections } from '../auth/useVisibleSections';
+import { useI18n } from '../../shared/i18n';
 
 /** Edits the authoritative .nfo copy in /data/inf, never the media mount. */
 export function VideoMetadataEditor({ video, actors, producers, tags, onChanged, onCancel, details }: {
@@ -15,6 +16,7 @@ export function VideoMetadataEditor({ video, actors, producers, tags, onChanged,
   details: string;
 }) {
   const visible = useVisibleSections();
+  const { t } = useI18n();
   const [title, setTitle] = useState(video.title);
   const [plot, setPlot] = useState(video.plot ?? '');
   const [aired, setAired] = useState(video.aired ? new Date(video.aired).toISOString().slice(0, 10) : '');
@@ -30,6 +32,7 @@ export function VideoMetadataEditor({ video, actors, producers, tags, onChanged,
   const [producerSearch, setProducerSearch] = useState('');
   const [allTags, setAllTags] = useState<TagDto[]>(tags);
   const [tagIds, setTagIds] = useState(() => new Set(tags.map((tag) => tag.id)));
+  const [shortMode, setShortMode] = useState<'auto' | 'short' | 'regular'>(video.shortMode);
   const [tagPickerOpen, setTagPickerOpen] = useState(false);
   const [tagSearch, setTagSearch] = useState('');
   const [busy, setBusy] = useState(false);
@@ -45,7 +48,7 @@ export function VideoMetadataEditor({ video, actors, producers, tags, onChanged,
     setBusy(true);
     setError(null);
     try {
-      const result = await api.put<{ video: VideoDto; actors: ActorDto[]; producers: ProducerDto[]; tags: TagDto[] }>(`/api/videos/${video.id}/metadata`, { title, plot, aired, youtubeId, sourceUrl, actorIds: [...actorIds], producerIds: [...producerIds], tagIds: [...tagIds] });
+      const result = await api.put<{ video: VideoDto; actors: ActorDto[]; producers: ProducerDto[]; tags: TagDto[] }>(`/api/videos/${video.id}/metadata`, { title, plot, aired, youtubeId, sourceUrl, shortMode, actorIds: [...actorIds], producerIds: [...producerIds], tagIds: [...tagIds] });
       onChanged(result.video, result.actors, result.producers, result.tags);
       onCancel();
     } catch (err: unknown) {
@@ -76,6 +79,7 @@ export function VideoMetadataEditor({ video, actors, producers, tags, onChanged,
         <div className="stats">{details}</div>
         {video.path ? <div className="filepath" title={video.path}>{video.path}</div> : null}
         <textarea id="video-edit-description" className="input" aria-label="Description" value={plot} maxLength={20000} placeholder="Add a description…" onChange={(event) => setPlot(event.target.value)} />
+        <label className="video-source-url"><span>{t('metadata.shortMode')}</span><select className="input" value={shortMode} onChange={(event) => setShortMode(event.target.value as 'auto' | 'short' | 'regular')}><option value="auto">{t('metadata.shortMode.auto')}</option><option value="short">{t('metadata.shortMode.short')}</option><option value="regular">{t('metadata.shortMode.regular')}</option></select></label>
         <label className="video-source-url" htmlFor="video-edit-source-url">
           <span>Source link</span>
           <input

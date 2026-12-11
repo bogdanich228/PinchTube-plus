@@ -150,13 +150,13 @@ export function VideoCard({ video, showChannel = true, showAvatar = true, thumbW
   const { locale, t } = useI18n();
   const { queueMode, add, contains } = useQueue();
   const queued = contains(video.id);
-  const { channels } = useVisibleSections();
+  const { channels, shorts } = useVisibleSections();
   const displayChannel = showChannel && channels;
 
   return (
     <Link
       className={queueMode ? 'card queueing' : 'card'}
-      to={`/watch/${video.id}`}
+      to={video.isShort && shorts ? `/shorts?video=${encodeURIComponent(video.id)}` : `/watch/${video.id}`}
       title={video.title}
       onClick={(event) => {
         // While adding to the queue, a tap collects the video rather than
@@ -201,12 +201,12 @@ export function VideoListItem({ video, showChannel = true }: Props) {
   const { locale } = useI18n();
   const { queueMode, add, contains } = useQueue();
   const queued = contains(video.id);
-  const { channels } = useVisibleSections();
+  const { channels, shorts } = useVisibleSections();
 
   return (
     <Link
       className={queueMode ? 'upnext-item queueing' : 'upnext-item'}
-      to={`/watch/${video.id}`}
+      to={video.isShort && shorts ? `/shorts?video=${encodeURIComponent(video.id)}` : `/watch/${video.id}`}
       title={video.title}
       onClick={(event) => {
         if (!queueMode) return;

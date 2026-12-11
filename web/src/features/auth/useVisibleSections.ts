@@ -13,5 +13,6 @@ export function useVisibleSections() {
     tags: sections?.tags !== false,
     actors: sections?.actors !== false,
     producers: sections?.producers !== false,
+    shorts: sections?.shorts !== false,
   };
 }

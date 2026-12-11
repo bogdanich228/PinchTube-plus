@@ -30,6 +30,7 @@ import { AppearanceSettings } from './AppearanceSettings';
 import { SystemSettings } from './SystemSettings';
 import { SystemOverview } from './SystemOverview';
 import { SecuritySettings } from './SecuritySettings';
+import { ShortsSettings } from './ShortsSettings';
 
 type SettingsTab = 'media' | 'security' | 'appearance' | 'system';
 
@@ -151,6 +152,7 @@ export function SettingsPage() {
 
       {/* --------------------------------------------------------- interface */}
       {activeTab === 'appearance' ? <AppearanceSettings draft={draft} update={update} setVisibleSections={setVisibleSections} /> : null}
+      {activeTab === 'appearance' && isAdmin ? <ShortsSettings settings={settings} saveSettings={saveSettings} message={message?.kind === 'ok' ? message.text : null} setMessage={(text) => setMessage(text ? { kind: 'ok', text } : null)} /> : null}
 
       {activeTab === 'security' ? <SecuritySettings user={user} isAdmin={isAdmin} onLogout={logout} /> : null}
 

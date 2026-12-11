@@ -1,5 +1,6 @@
-import { settingsFor } from '../settings/settings.service.js';
+import { getSettings, settingsFor } from '../settings/settings.service.js';
 import { mapVideo } from './video.mapper.js';
+import { isShort } from './video.mapper.js';
 import * as repository from './video.repository.js';
 import type { ActorDto, ProducerDto, QueryOptions, SortKey, TagDto, VideoDto, VideoRow, Viewer } from './video.types.js';
 
@@ -49,6 +50,13 @@ export function queryVideos(viewer: Viewer, options: QueryOptions): { items: Vid
   if (options.watched === 'watched') where.push('COALESCE(p.watched, 0) = 1');
   if (options.watched === 'unwatched') where.push('COALESCE(p.watched, 0) = 0');
   if (options.history) where.push('p.updated_at IS NOT NULL');
+  if (options.shorts) {
+    where.push("(v.short_mode = 'short' OR (v.short_mode = 'auto' AND v.height > v.width AND @autoShorts = 1))");
+    params.autoShorts = getSettings().shorts.autoClassifyVertical ? 1 : 0;
+  } else if (options.shorts === false) {
+    where.push("(v.short_mode = 'regular' OR (v.short_mode = 'auto' AND (v.width IS NULL OR v.height IS NULL OR v.height <= v.width OR @autoShorts = 0)))");
+    params.autoShorts = getSettings().shorts.autoClassifyVertical ? 1 : 0;
+  }
   const whereSql = `WHERE ${where.join(' AND ')}`;
   const limit = Math.min(200, Math.max(1, options.limit ?? settingsFor(viewer.id).ui.pageSize));
   const offset = Math.max(0, options.offset ?? 0);
@@ -70,3 +78,4 @@ export function saveProgress(userId: number, videoId: string, position: number, 
 export function setWatched(userId: number, videoId: string, watched: boolean, duration: number | null): void { const now = Date.now(); repository.setWatchedRow({ userId, videoId, position: 0, duration: duration ?? 0, watched: watched ? 1 : 0, now, watchedAt: watched ? now : null }); }
 export function watchedTimes(userId: number): Map<string, number> { return new Map(repository.watchedProgressRows(userId).map((row) => [row.video_id, row.watched_at])); }
 export const getThumbnailSource = repository.thumbnailSource;
+export function isShortVideo(row: VideoRow): boolean { return isShort(row); }

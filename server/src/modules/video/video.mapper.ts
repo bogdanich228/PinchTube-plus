@@ -1,4 +1,11 @@
 import type { SubtitleTrack, VideoDto, VideoRow, Viewer } from './video.types.js';
+import { getSettings } from '../settings/settings.service.js';
+
+export function isShort(row: Pick<VideoRow, 'short_mode' | 'width' | 'height'>): boolean {
+  if (row.short_mode === 'short') return true;
+  if (row.short_mode === 'regular') return false;
+  return getSettings().shorts.autoClassifyVertical && row.width !== null && row.height !== null && row.height > row.width;
+}
 
 const LANG_NAMES: Record<string, string> = {
   en: 'English', 'en-gb': 'English (UK)', 'en-us': 'English (US)', fr: 'French', de: 'German', es: 'Spanish',
@@ -35,6 +42,6 @@ export function mapVideo(row: VideoRow, viewer?: Viewer): VideoDto {
     channelId: row.channel_id, channelTitle: row.channel_title ?? '', hasThumb: Boolean(row.thumb) || Boolean(row.duration),
     subtitles: parseSubtitles(row.subtitles).map(({ index, lang, label }) => ({ index, lang, label })),
     youtubeId: row.youtube_id ?? null, sourceUrl: row.source_url ?? null, chapters: parseChapters(row.chapters),
-    progress: { position, watched: Boolean(row.p_watched) },
+    progress: { position, watched: Boolean(row.p_watched) }, shortMode: row.short_mode, isShort: isShort(row),
   };
 }

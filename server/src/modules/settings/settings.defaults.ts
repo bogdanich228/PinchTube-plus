@@ -3,7 +3,7 @@ import type { AppSettings, CardSize, HwAccelMode } from './settings.types.js';
 
 export const CARD_SIZES: CardSize[] = ['xs', 'sm', 'md', 'lg', 'xl'];
 export const HWACCEL_MODES: HwAccelMode[] = ['auto', 'vaapi', 'qsv', 'nvenc', 'none'];
-export const GLOBAL_SECTIONS = ['library', 'transcode'] as const;
+export const GLOBAL_SECTIONS = ['library', 'transcode', 'shorts'] as const;
 export const PERSONAL_SECTIONS = ['appearance', 'home', 'playback', 'ui'] as const;
 
 export const defaultSettings: AppSettings = {
@@ -74,4 +74,5 @@ export const defaultSettings: AppSettings = {
     autoDeleteWatchedDownloads: false,
     autoDeleteSince: 0,
   },
+  shorts: { autoClassifyVertical: true },
 };

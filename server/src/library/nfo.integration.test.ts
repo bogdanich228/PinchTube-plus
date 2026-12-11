@@ -57,6 +57,15 @@ describe('NFO metadata persistence', () => {
     expect(fs.readdirSync(path.dirname(mirror)).some((name) => name.endsWith('.tmp'))).toBe(false);
   });
 
+  it('preserves an explicit Shorts classification in the editable mirror', () => {
+    const mirror = path.join(temporaryRoot, 'INFO_DIR', 'short.nfo');
+    writeVideoNfo(mirror, {
+      title: 'Vertical clip', plot: null, credits: null, aired: null, showTitle: null,
+      youtubeId: null, sourceUrl: null, season: null, episode: null, shortMode: 'short',
+    });
+    expect(readVideoNfo(mirror)?.shortMode).toBe('short');
+  });
+
   it('keeps old ID-only NFO compatible while accepting portable relation names', () => {
     const portable = path.join(temporaryRoot, 'portable.nfo');
     fs.writeFileSync(portable, `<?xml version="1.0"?><episodedetails>

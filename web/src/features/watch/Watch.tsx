@@ -18,7 +18,7 @@
  * streaming.
  */
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Player, type PlayerHandle } from '../player/Player';
 import { SaveToPlaylist } from '../playlists/SaveToPlaylist';
@@ -27,6 +27,7 @@ import { VideoMetadataEditor } from '../library/VideoMetadataDialog';
 import { usePlaylistPlayback } from '../playlists/playlist-playback';
 import { EmptyState, Spinner } from '../../shared/ui/Common';
 import { useApp } from '../auth/app-context';
+import { useVisibleSections } from '../auth/useVisibleSections';
 import { chapterOwning, uniqueChapters } from '../../shared/utils/chapters';
 import { formatBytes, formatDuration, shortSide } from '../../shared/utils/format';
 import { useI18n } from '../../shared/i18n';
@@ -44,11 +45,13 @@ export function Watch() {
   const [expanded, setExpanded] = useState(false);
   // Held in app state so the shell can collapse its nav to match.
   const { theater, toggleTheater, settings, dataSaver, user } = useApp();
+  const { shorts: shortsVisible } = useVisibleSections();
   const playerRef = useRef<PlayerHandle>(null);
   /** Coarse playback position, so the chapter list can follow along. */
   const [currentTime, setCurrentTime] = useState(0);
   // How the video was opened: from the queue, from a playlist, or on its own.
   const [params] = useSearchParams();
+  const regularPlayer = params.get('regular') === '1';
   const playingQueue = params.get('queue') === '1';
   const listParam = params.get('list');
   const listId = !playingQueue && listParam && /^\d+$/.test(listParam) ? Number(listParam) : null;
@@ -79,6 +82,9 @@ export function Watch() {
   };
 
   const { data, setData, error, watched, setWatched, onProgress, toggleWatched } = useWatchVideoData(id, setExpanded);
+  useEffect(() => {
+    if (shortsVisible && data?.video.isShort && !regularPlayer) navigate(`/shorts?video=${encodeURIComponent(data.video.id)}`, { replace: true });
+  }, [data?.video.id, data?.video.isShort, navigate, regularPlayer, shortsVisible]);
   const { playOrder, addToQueue, contains, listPrevious, listNext, previousVideo, nextVideo, onEnded, goPrevious, goNext } = useWatchNavigation({
     id, data, settings, navigate, playerRef, playingQueue, listId, list, playingList, setWatched,
   });

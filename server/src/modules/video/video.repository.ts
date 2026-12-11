@@ -73,6 +73,10 @@ export function replaceVideoRelations(videoId: string, actorIds: string[], produ
     tagIds.forEach((tagId, position) => insertTag.run(videoId, tagId, position));
   })();
 }
+export function setShortMode(videoId: string, mode: 'auto' | 'short' | 'regular'): void { db.prepare('UPDATE videos SET short_mode = ? WHERE id = ?').run(mode, videoId); }
+export function classifyAllVertical(): number {
+  return db.prepare("UPDATE videos SET short_mode = 'auto' WHERE short_mode = 'auto' AND width IS NOT NULL AND height IS NOT NULL AND height > width").run().changes;
+}
 export interface ThumbnailSourceRow { thumb: string | null; channel_id: string; path: string; duration: number | null; mtime: number | null; }
 export function thumbnailSource(videoId: string): ThumbnailSourceRow | undefined {
   return db.prepare('SELECT thumb, channel_id, path, duration, mtime FROM videos WHERE id = ?').get(videoId) as ThumbnailSourceRow | undefined;
