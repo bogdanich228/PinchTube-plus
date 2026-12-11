@@ -133,6 +133,9 @@ export function clampSettings(settings: AppSettings): void {
     settings.appearance.channelLayout = 'auto';
   }
   settings.appearance.animateMenu = settings.appearance.animateMenu !== false;
+  for (const section of ['channels', 'tags', 'actors', 'producers'] as const) {
+    settings.appearance.visibleSections[section] = settings.appearance.visibleSections[section] !== false;
+  }
   settings.appearance.accent = colourSetting(settings.appearance.accent, 'red');
   settings.appearance.sponsorColor = colourSetting(settings.appearance.sponsorColor, 'green');
   settings.playback.sponsorAutoSkip = settings.playback.sponsorAutoSkip === true;

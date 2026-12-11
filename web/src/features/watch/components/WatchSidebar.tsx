@@ -4,6 +4,7 @@ import { PlaylistPanel } from '../../playlists/PlaylistPanel';
 import type { PlaylistPlayback } from '../../playlists/playlist-playback';
 import { QueuePanel } from '../../queue/QueuePanel';
 import { useI18n } from '../../../shared/i18n';
+import { useVisibleSections } from '../../auth/useVisibleSections';
 
 interface WatchSidebarProps {
   video: WatchPayload['video'];
@@ -28,19 +29,20 @@ export function WatchSidebar({
   onCloseQueue,
 }: WatchSidebarProps) {
   const { t } = useI18n();
+  const { channels } = useVisibleSections();
   return (
     <aside className="upnext">
       {playingList && listPanelOpen ? <PlaylistPanel playback={list} currentId={video.id} onClose={onCloseList} /> : null}
       {showQueue && !playingList ? <QueuePanel currentId={video.id} onClose={onCloseQueue} /> : null}
 
-      <h2>{t('watch.moreFrom', { channel: video.channelTitle })}</h2>
+      {channels ? <><h2>{t('watch.moreFrom', { channel: video.channelTitle })}</h2>
       {upNext.length === 0 ? (
         <p className="muted" style={{ fontSize: 13 }}>
           {t('watch.noMoreInChannel')}
         </p>
       ) : (
         upNext.map((item) => <VideoListItem key={item.id} video={item} showChannel={false} />)
-      )}
+      )}</> : null}
     </aside>
   );
 }

@@ -1,6 +1,7 @@
 export type HomeRowId = 'continue' | 'recent' | 'random' | 'channels';
 
 export type CardSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl';
+export type OptionalNavigationSection = 'channels' | 'tags' | 'actors' | 'producers';
 
 export interface HomeRow {
   id: HomeRowId;
@@ -33,6 +34,8 @@ export interface AppSettings {
     dimWatched: boolean;
     channelLayout: 'auto' | 'grid' | 'list';
     animateMenu: boolean;
+    /** Optional catalogue links. New links can be added here without changing saved settings. */
+    visibleSections: Record<OptionalNavigationSection, boolean>;
   };
   home: {
     rows: HomeRow[];

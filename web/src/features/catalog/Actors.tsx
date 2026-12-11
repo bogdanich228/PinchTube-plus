@@ -48,13 +48,18 @@ export function Actors() {
   const remove = async (actor: ActorDto) => { if (!window.confirm(t('catalog.people.deleteConfirm', { name: actor.name }))) return; await api.del(`/api/actors/${actor.id}`); await load(); };
   if (!actors) return <Spinner center />;
   return <div className="page actors-page">
-    <div className="section-head"><h1 className="page-title">{t('nav.actors')}</h1>{user?.isAdmin ? <button className="btn primary" onClick={() => setEditing(null)}><IconPlus /> {t('catalog.people.addActor')}</button> : null}</div>
+    <div className="section-head"><h1 className="page-title">{t('nav.actors')}</h1><div className="catalog-actions"><Link className="btn" to="/actors/unassigned">{t('catalog.people.withoutActors')}</Link>{user?.isAdmin ? <button className="btn primary" onClick={() => setEditing(null)}><IconPlus /> {t('catalog.people.addActor')}</button> : null}</div></div>
     {!actors.length ? <EmptyState title={t('catalog.people.noActors')} message={user?.isAdmin ? t('catalog.people.empty.admin', { type: t('nav.actors').toLowerCase() }) : t('catalog.people.noneAdded', { type: t('nav.actors').toLowerCase() })} /> : <div className="actor-grid">{actors.map((actor) => <article className="actor-card" key={actor.id}>
       <Link className="actor-card-link" to={`/actor/${actor.id}`}><img src={urls.actorImage(actor.id, actor.imageVersion)} alt="" onError={(event) => { event.currentTarget.style.opacity = '0'; }} /><div><h2>{actor.name}</h2><p>{t('common.videos', { count: actor.videoCount ?? 0 })}</p></div></Link>
       {user?.isAdmin ? <div className="actor-card-actions"><button className="btn" onClick={() => setEditing(actor)}>{t('catalog.people.edit')}</button><button className="icon-btn danger" title={t('catalog.people.deleteActor')} aria-label={t('catalog.people.deleteActor')} onClick={() => void remove(actor)}><IconTrash /></button></div> : null}
     </article>)}</div>}
     {editing !== undefined ? <ActorDialog actor={editing ?? undefined} onSaved={() => void load()} onClose={() => setEditing(undefined)} /> : null}
   </div>;
+}
+
+export function VideosWithoutActors() {
+  const { t } = useI18n();
+  return <div><section className="actor-hero"><div><h1>{t('catalog.people.withoutActors')}</h1><p>{t('catalog.people.withoutActorsDescription')}</p></div></section><VideoBrowser withoutActors emptyTitle={t('catalog.people.noVideosWithoutActors')} emptyMessage={t('catalog.people.allHaveActors')} /></div>;
 }
 
 /** One actor and every video in which they were assigned. */

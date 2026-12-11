@@ -20,6 +20,21 @@
   border-bottom: none;
 }
 
+.settings-subsection {
+  margin: 18px 0;
+  padding-top: 18px;
+  border-top: 1px solid var(--border);
+}
+
+.settings-subsection .section-head {
+  justify-content: space-between;
+  align-items: flex-start;
+}
+
+.settings-subsection .panel-sub {
+  margin: 3px 0 0;
+}
+
 .settings-row .grow {
   flex: 1;
   min-width: 0;

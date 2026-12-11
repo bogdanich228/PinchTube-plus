@@ -2,8 +2,30 @@ import type { AppSettings } from '../../shared/api/types';
 import { ACCENT_PRESETS, SPONSOR_PRESETS } from '../../shared/theme/accent';
 import type { UpdateSettingsDraft } from './settings.types';
 import { Choice, ColourPicker, NumberField, Row, Toggle } from './ui/SettingsControls';
+import { useI18n } from '../../shared/i18n';
 
-export function AppearanceSettings({ draft, update }: { draft: AppSettings; update: UpdateSettingsDraft }) {
+export function AppearanceSettings({ draft, update, setVisibleSections }: {
+  draft: AppSettings;
+  update: UpdateSettingsDraft;
+  setVisibleSections: (sections: AppSettings['appearance']['visibleSections']) => Promise<void>;
+}) {
+  const { t } = useI18n();
+  const updateSection = (section: keyof AppSettings['appearance']['visibleSections'], value: boolean) => {
+    const visibleSections = { ...draft.appearance.visibleSections, [section]: value };
+    update((current) => {
+      current.appearance.visibleSections = visibleSections;
+      return current;
+    });
+    void setVisibleSections(visibleSections).catch(() => {});
+  };
+  const resetSections = () => {
+    const visibleSections = { channels: true, tags: true, actors: true, producers: true };
+    update((current) => {
+      current.appearance.visibleSections = visibleSections;
+      return current;
+    });
+    void setVisibleSections(visibleSections).catch(() => {});
+  };
   return <>
 <section className="panel">
         <h2>Interface</h2>
@@ -43,6 +65,25 @@ export function AppearanceSettings({ draft, update }: { draft: AppSettings; upda
             }
           />
         </Row>
+
+        <div className="settings-subsection">
+          <div className="section-head">
+            <div><h2>{t('settings.sections.title')}</h2><p className="panel-sub">{t('settings.sections.hint')}</p></div>
+            <button className="btn" type="button" onClick={resetSections}>{t('settings.sections.reset')}</button>
+          </div>
+          <Row label={t('nav.channels')} hint={t('settings.sections.channelsHint')}>
+            <Toggle checked={draft.appearance.visibleSections.channels} onChange={(value) => updateSection('channels', value)} />
+          </Row>
+          <Row label={t('nav.tags')}>
+            <Toggle checked={draft.appearance.visibleSections.tags} onChange={(value) => updateSection('tags', value)} />
+          </Row>
+          <Row label={t('nav.actors')}>
+            <Toggle checked={draft.appearance.visibleSections.actors} onChange={(value) => updateSection('actors', value)} />
+          </Row>
+          <Row label={t('nav.producers')}>
+            <Toggle checked={draft.appearance.visibleSections.producers} onChange={(value) => updateSection('producers', value)} />
+          </Row>
+        </div>
 
         <Row
           label="SponsorBlock colour"

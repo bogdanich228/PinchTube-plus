@@ -79,6 +79,8 @@ interface AppValue {
   refreshUser: () => Promise<void>;
   refreshSettings: () => Promise<void>;
   saveSettings: (patch: AppSettingsPatch) => Promise<AppSettings>;
+  /** Saves optional navigation links immediately so the shell can react without a reload. */
+  setVisibleSections: (visibleSections: AppSettings['appearance']['visibleSections']) => Promise<void>;
 }
 
 const AppContext = createContext<AppValue | null>(null);
@@ -275,6 +277,18 @@ export function AppProvider({ children }: { children: ReactNode }) {
     return result.settings;
   }, []);
 
+  const setVisibleSections = useCallback(async (visibleSections: AppSettings['appearance']['visibleSections']) => {
+    const previous = settings;
+    setSettings((current) => current ? { ...current, appearance: { ...current.appearance, visibleSections } } : current);
+    try {
+      const result = await api.put<{ settings: AppSettings }>('/api/settings', { appearance: { visibleSections } });
+      setSettings(result.settings);
+    } catch (error) {
+      setSettings(previous);
+      throw error;
+    }
+  }, [settings]);
+
   // Rebuilt only when something in it changes, so components do not redraw needlessly.
   const value = useMemo<AppValue>(
     () => ({
@@ -294,6 +308,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       refreshUser,
       refreshSettings: loadSettings,
       saveSettings,
+      setVisibleSections,
     }),
     [
       status,
@@ -313,6 +328,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       refreshUser,
       loadSettings,
       saveSettings,
+      setVisibleSections,
     ],
   );
 

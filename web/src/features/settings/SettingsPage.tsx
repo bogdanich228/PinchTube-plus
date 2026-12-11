@@ -35,7 +35,7 @@ type SettingsTab = 'media' | 'security' | 'appearance' | 'system';
 
 export function SettingsPage() {
   const { t } = useI18n();
-  const { settings, saveSettings, user, logout, dataSaver, setDataSaver } =
+  const { settings, saveSettings, setVisibleSections, user, logout, dataSaver, setDataSaver } =
     useApp();
   const [params] = useSearchParams();
   // Library, transcoding, users and the system overview are server-wide, so
@@ -150,7 +150,7 @@ export function SettingsPage() {
       {activeTab === 'system' && isAdmin ? <SystemSettings draft={draft} update={update} system={system} setMessage={setMessage} onReload={loadSystem} /> : null}
 
       {/* --------------------------------------------------------- interface */}
-      {activeTab === 'appearance' ? <AppearanceSettings draft={draft} update={update} /> : null}
+      {activeTab === 'appearance' ? <AppearanceSettings draft={draft} update={update} setVisibleSections={setVisibleSections} /> : null}
 
       {activeTab === 'security' ? <SecuritySettings user={user} isAdmin={isAdmin} onLogout={logout} /> : null}
 

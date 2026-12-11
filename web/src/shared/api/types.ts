@@ -198,6 +198,12 @@ export interface AppSettings {
     dimWatched: boolean;
     channelLayout: 'auto' | 'grid' | 'list';
     animateMenu: boolean;
+    visibleSections: {
+      channels: boolean;
+      tags: boolean;
+      actors: boolean;
+      producers: boolean;
+    };
   };
   home: {
     rows: { id: string; enabled: boolean; title: string; limit: number; videosPerChannel?: number }[];

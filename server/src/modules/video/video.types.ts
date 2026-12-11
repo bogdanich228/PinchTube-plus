@@ -29,6 +29,6 @@ export interface TagDto { id: string; name: string; videoCount?: number; }
 
 export type SortKey = 'date_desc' | 'date_asc' | 'title_asc' | 'title_desc' | 'added_desc' | 'added_asc';
 export interface QueryOptions {
-  channelId?: string; actorId?: string; producerId?: string; tagId?: string; untagged?: boolean; search?: string;
+  channelId?: string; actorId?: string; producerId?: string; tagId?: string; untagged?: boolean; withoutActors?: boolean; withoutProducers?: boolean; search?: string;
   sort?: SortKey; watched?: 'all' | 'watched' | 'unwatched'; history?: boolean; limit?: number; offset?: number;
 }

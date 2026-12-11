@@ -13,6 +13,7 @@ import { useQueue } from '../queue/queue-context';
 import { Thumb } from '../library/VideoCard';
 import { IconClose, IconMore, IconPlay, IconRepeat, IconShuffle } from '../../shared/ui/Icons';
 import { useI18n } from '../../shared/i18n';
+import { useVisibleSections } from '../auth/useVisibleSections';
 
 /**
  * The YouTube-style queue box on the watch page: the queue in play order, the
@@ -20,6 +21,7 @@ import { useI18n } from '../../shared/i18n';
  */
 export function QueuePanel({ currentId, onClose }: { currentId: string; onClose: () => void }) {
   const { t } = useI18n();
+  const { channels } = useVisibleSections();
   const { playOrder, shuffle, loop, toggleShuffle, toggleLoop, clear } = useQueue();
   const navigate = useNavigate();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -114,7 +116,7 @@ export function QueuePanel({ currentId, onClose }: { currentId: string; onClose:
               </span>
               <span className="qp-text">
                 <span className="qp-title">{video.title}</span>
-                <span className="qp-channel">{video.channelTitle}</span>
+                {channels ? <span className="qp-channel">{video.channelTitle}</span> : null}
               </span>
             </Link>
           );

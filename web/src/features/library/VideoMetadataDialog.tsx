@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { api } from '../../shared/api/client';
 import { errorMessage } from '../../shared/api/errors';
 import { urls, type ActorDto, type ProducerDto, type TagDto, type VideoDto } from '../../shared/api/types';
+import { useVisibleSections } from '../auth/useVisibleSections';
 
 /** Edits the authoritative .nfo copy in /data/inf, never the media mount. */
 export function VideoMetadataEditor({ video, actors, producers, tags, onChanged, onCancel, details }: {
@@ -13,6 +14,7 @@ export function VideoMetadataEditor({ video, actors, producers, tags, onChanged,
   onCancel: () => void;
   details: string;
 }) {
+  const visible = useVisibleSections();
   const [title, setTitle] = useState(video.title);
   const [plot, setPlot] = useState(video.plot ?? '');
   const [aired, setAired] = useState(video.aired ? new Date(video.aired).toISOString().slice(0, 10) : '');
@@ -34,10 +36,10 @@ export function VideoMetadataEditor({ video, actors, producers, tags, onChanged,
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    void api.get<{ items: ActorDto[] }>('/api/actors').then((data) => setAllActors(data.items)).catch(() => {});
-    void api.get<{ items: ProducerDto[] }>('/api/producers').then((data) => setAllProducers(data.items)).catch(() => {});
-    void api.get<{ items: TagDto[] }>('/api/tags').then((data) => setAllTags(data.items)).catch(() => {});
-  }, []);
+    if (visible.actors) void api.get<{ items: ActorDto[] }>('/api/actors').then((data) => setAllActors(data.items)).catch(() => {});
+    if (visible.producers) void api.get<{ items: ProducerDto[] }>('/api/producers').then((data) => setAllProducers(data.items)).catch(() => {});
+    if (visible.tags) void api.get<{ items: TagDto[] }>('/api/tags').then((data) => setAllTags(data.items)).catch(() => {});
+  }, [visible.actors, visible.producers, visible.tags]);
 
   const save = async () => {
     setBusy(true);
@@ -88,7 +90,7 @@ export function VideoMetadataEditor({ video, actors, producers, tags, onChanged,
           />
         </label>
       </div>
-      <section className="video-producers video-metadata-select-section" aria-label="Producers">
+      {visible.producers ? <section className="video-producers video-metadata-select-section" aria-label="Producers">
         <div className="actor-select">
           <button type="button" className="input actor-select-toggle" onClick={() => setProducerPickerOpen((open) => !open)} aria-expanded={producerPickerOpen}>
             <span>{selectedProducers.length ? selectedProducers.map((producer) => producer.name).join(', ') : 'Choose producers'}</span><span aria-hidden="true">⌄</span>
@@ -96,8 +98,8 @@ export function VideoMetadataEditor({ video, actors, producers, tags, onChanged,
           {producerPickerOpen ? <div className="actor-select-menu"><input className="input" autoFocus value={producerSearch} placeholder="Search producers" onChange={(event) => setProducerSearch(event.target.value)} /><div className="actor-select-options">{matchingProducers.length ? matchingProducers.map((producer) => <label key={producer.id} className="actor-option"><input type="checkbox" checked={producerIds.has(producer.id)} onChange={() => setProducerIds((current) => { const next = new Set(current); if (next.has(producer.id)) next.delete(producer.id); else next.add(producer.id); return next; })} /><span>{producer.name}</span></label>) : <div className="hint">No producers match the search.</div>}</div></div> : null}
         </div>
         {selectedProducers.length ? <div className="producer-row video-metadata-selection">{selectedProducers.map((producer) => <div className="producer-chip" key={producer.id}><img src={urls.producerImage(producer.id, producer.imageVersion)} alt="" onError={(event) => { event.currentTarget.style.opacity = '0'; }} /><span>{producer.name}</span><button type="button" className="icon-btn" aria-label={`Remove ${producer.name}`} title={`Remove ${producer.name}`} onClick={() => setProducerIds((current) => { const next = new Set(current); next.delete(producer.id); return next; })}>×</button></div>)}</div> : null}
-      </section>
-      <section className="video-actors video-metadata-select-section" aria-label="Actors">
+      </section> : null}
+      {visible.actors ? <section className="video-actors video-metadata-select-section" aria-label="Actors">
         <div className="actor-select">
           <button type="button" className="input actor-select-toggle" onClick={() => setActorPickerOpen((open) => !open)} aria-expanded={actorPickerOpen}>
             <span>{selectedActors.length ? selectedActors.map((actor) => actor.name).join(', ') : 'Choose actors'}</span><span aria-hidden="true">⌄</span>
@@ -105,8 +107,8 @@ export function VideoMetadataEditor({ video, actors, producers, tags, onChanged,
           {actorPickerOpen ? <div className="actor-select-menu"><input className="input" autoFocus value={actorSearch} placeholder="Search actors" onChange={(event) => setActorSearch(event.target.value)} /><div className="actor-select-options">{matchingActors.length ? matchingActors.map((actor) => <label key={actor.id} className="actor-option"><input type="checkbox" checked={actorIds.has(actor.id)} onChange={() => setActorIds((current) => { const next = new Set(current); if (next.has(actor.id)) next.delete(actor.id); else next.add(actor.id); return next; })} /><span>{actor.name}</span></label>) : <div className="hint">No actors match the search.</div>}</div></div> : null}
         </div>
         {selectedActors.length ? <div className="actor-row video-metadata-selection">{selectedActors.map((actor) => <div className="actor-chip" key={actor.id}><img src={urls.actorImage(actor.id, actor.imageVersion)} alt="" onError={(event) => { event.currentTarget.style.opacity = '0'; }} /><span>{actor.name}</span></div>)}</div> : null}
-      </section>
-      <section className="video-tags video-metadata-select-section" aria-label="Tags">
+      </section> : null}
+      {visible.tags ? <section className="video-tags video-metadata-select-section" aria-label="Tags">
         <div className="actor-select">
           <button type="button" className="input actor-select-toggle" onClick={() => setTagPickerOpen((open) => !open)} aria-expanded={tagPickerOpen}>
             <span>{selectedTags.length ? selectedTags.map((tag) => `#${tag.name}`).join(', ') : 'Choose tags'}</span><span aria-hidden="true">⌄</span>
@@ -114,7 +116,7 @@ export function VideoMetadataEditor({ video, actors, producers, tags, onChanged,
           {tagPickerOpen ? <div className="actor-select-menu"><input className="input" autoFocus value={tagSearch} placeholder="Search tags" onChange={(event) => setTagSearch(event.target.value)} /><div className="actor-select-options">{matchingTags.length ? matchingTags.map((tag) => <label key={tag.id} className="actor-option"><input type="checkbox" checked={tagIds.has(tag.id)} onChange={() => setTagIds((current) => { const next = new Set(current); if (next.has(tag.id)) next.delete(tag.id); else next.add(tag.id); return next; })} /><span>#{tag.name}</span></label>) : <div className="hint">No tags match the search.</div>}</div></div> : null}
         </div>
         {selectedTags.length ? <div className="tag-row video-metadata-selection">{selectedTags.map((tag) => <span className="tag-chip" key={tag.id}>#{tag.name}</span>)}</div> : null}
-      </section>
+      </section> : null}
     </>
   );
 }

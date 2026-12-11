@@ -43,7 +43,7 @@ const SORTS: SortKey[] = ['date_desc', 'date_asc', 'title_asc', 'title_desc', 'a
 const SORT_SET: ReadonlySet<string> = new Set(SORTS);
 
 interface IdParams { id: string; }
-interface VideoListQuery { limit?: unknown; page?: unknown; history?: unknown; watched?: unknown; channel?: unknown; actor?: unknown; producer?: unknown; tag?: unknown; untagged?: unknown; q?: unknown; sort?: unknown; }
+interface VideoListQuery { limit?: unknown; page?: unknown; history?: unknown; watched?: unknown; channel?: unknown; actor?: unknown; producer?: unknown; tag?: unknown; untagged?: unknown; withoutActors?: unknown; withoutProducers?: unknown; q?: unknown; sort?: unknown; }
 interface ChannelListQuery { order?: unknown; }
 interface ProgressBody { position?: unknown; duration?: unknown; }
 interface WatchedBody { watched?: unknown; }
@@ -182,6 +182,8 @@ export function registerLibraryRoutes(app: FastifyInstance): void {
       producerId: q.producer ? String(q.producer) : undefined,
       tagId: q.tag ? String(q.tag) : undefined,
       untagged: q.untagged === '1',
+      withoutActors: q.withoutActors === '1',
+      withoutProducers: q.withoutProducers === '1',
       search: q.q ? String(q.q).slice(0, 200) : undefined,
       sort: parseSort(q.sort, settings.ui.defaultSort),
       watched: watchedFilter,

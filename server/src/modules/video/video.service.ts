@@ -40,6 +40,8 @@ export function queryVideos(viewer: Viewer, options: QueryOptions): { items: Vid
   if (options.producerId) { where.push('v.id IN (SELECT video_id FROM video_producers WHERE producer_id = @producerId)'); params.producerId = options.producerId; }
   if (options.tagId) { where.push('v.id IN (SELECT video_id FROM video_tags WHERE tag_id = @tagId)'); params.tagId = options.tagId; }
   if (options.untagged) where.push('NOT EXISTS (SELECT 1 FROM video_tags WHERE video_id = v.id)');
+  if (options.withoutActors) where.push('NOT EXISTS (SELECT 1 FROM video_actors WHERE video_id = v.id)');
+  if (options.withoutProducers) where.push('NOT EXISTS (SELECT 1 FROM video_producers WHERE video_id = v.id)');
   if (options.search && options.search.trim()) {
     where.push("(v.title LIKE @search ESCAPE '\\' OR v.plot LIKE @search ESCAPE '\\' OR c.title LIKE @search ESCAPE '\\')");
     params.search = `%${options.search.trim().replace(/[\\%_]/g, (ch) => '\\' + ch)}%`;

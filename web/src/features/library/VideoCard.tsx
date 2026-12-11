@@ -16,6 +16,7 @@ import type { VideoDto } from '../../shared/api/types';
 import { urls } from '../../shared/api/types';
 import { formatDuration, formatRelative } from '../../shared/utils/format';
 import { useI18n } from '../../shared/i18n';
+import { useVisibleSections } from '../auth/useVisibleSections';
 import { IconCheck, IconDownload, IconFilm } from '../../shared/ui/Icons';
 import { useQueue } from '../queue/queue-context';
 import { useApp } from '../auth/app-context';
@@ -149,6 +150,8 @@ export function VideoCard({ video, showChannel = true, showAvatar = true, thumbW
   const { locale, t } = useI18n();
   const { queueMode, add, contains } = useQueue();
   const queued = contains(video.id);
+  const { channels } = useVisibleSections();
+  const displayChannel = showChannel && channels;
 
   return (
     <Link
@@ -170,7 +173,7 @@ export function VideoCard({ video, showChannel = true, showAvatar = true, thumbW
       ) : null}
       <Thumb video={video} width={thumbWidth} />
       <div className="card-body">
-        {showAvatar && showChannel ? (
+        {showAvatar && displayChannel ? (
           <img
             className="card-avatar"
             src={urls.channelArt(video.channelId, 'poster', 160)}
@@ -184,7 +187,7 @@ export function VideoCard({ video, showChannel = true, showAvatar = true, thumbW
         <div className="card-text">
           <h3 className="card-title">{video.title}</h3>
           <div className="card-meta">
-            {showChannel ? <div>{video.channelTitle}</div> : null}
+            {displayChannel ? <div>{video.channelTitle}</div> : null}
             <div>{formatRelative(video.aired, locale)}</div>
           </div>
         </div>
@@ -198,6 +201,7 @@ export function VideoListItem({ video, showChannel = true }: Props) {
   const { locale } = useI18n();
   const { queueMode, add, contains } = useQueue();
   const queued = contains(video.id);
+  const { channels } = useVisibleSections();
 
   return (
     <Link
@@ -214,7 +218,7 @@ export function VideoListItem({ video, showChannel = true }: Props) {
       <div className="card-text">
         <h3 className="card-title">{video.title}</h3>
         <div className="card-meta">
-          {showChannel ? <div>{video.channelTitle}</div> : null}
+          {showChannel && channels ? <div>{video.channelTitle}</div> : null}
           <div>{formatRelative(video.aired, locale)}</div>
         </div>
       </div>

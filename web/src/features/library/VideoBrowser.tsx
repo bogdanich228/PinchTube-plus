@@ -27,6 +27,8 @@ interface Props {
   producerId?: string;
   tagId?: string;
   untagged?: boolean;
+  withoutActors?: boolean;
+  withoutProducers?: boolean;
   history?: boolean;
   search?: string;
   showChannel?: boolean;
@@ -40,6 +42,8 @@ export function VideoBrowser({
   producerId,
   tagId,
   untagged = false,
+  withoutActors = false,
+  withoutProducers = false,
   history = false,
   search,
   showChannel = true,
@@ -82,6 +86,8 @@ export function VideoBrowser({
     if (producerId) query.set('producer', producerId);
     if (tagId) query.set('tag', tagId);
     if (untagged) query.set('untagged', '1');
+    if (withoutActors) query.set('withoutActors', '1');
+    if (withoutProducers) query.set('withoutProducers', '1');
     if (history) query.set('history', '1');
     if (search) query.set('q', search);
 
@@ -99,7 +105,7 @@ export function VideoBrowser({
     return () => {
       cancelled = true;
     };
-  }, [channelId, actorId, producerId, tagId, untagged, search, history, sort, page, watched]);
+  }, [channelId, actorId, producerId, tagId, untagged, withoutActors, withoutProducers, search, history, sort, page, watched]);
 
   const lastPage = Math.max(1, Math.ceil(total / pageSize));
   const watchedLabels: Record<string, string> = {

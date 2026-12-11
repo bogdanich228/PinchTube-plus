@@ -20,6 +20,7 @@ import { QueueDownloadDialog } from '../queue/QueueDownloadDialog';
 import { useDownloadTasks } from '../downloads/offline';
 import { IconChevronDown, IconChevronUp, IconClose, IconDownload, IconPlay } from '../../shared/ui/Icons';
 import { useI18n } from '../../shared/i18n';
+import { useVisibleSections } from '../auth/useVisibleSections';
 
 /** The choices for the queue's quality. */
 const QUEUE_QUALITY_OPTIONS = [
@@ -36,6 +37,7 @@ const QUEUE_QUALITY_OPTIONS = [
 
 export function Queue() {
   const { t } = useI18n();
+  const { channels } = useVisibleSections();
   const { items, playOrder, remove, clear, move, queueMode, setQueueMode } = useQueue();
   const { settings, saveSettings, user } = useApp();
   const navigate = useNavigate();
@@ -160,7 +162,7 @@ export function Queue() {
                   <h3 className="card-title">{video.title}</h3>
                 </Link>
                 <div className="card-meta">
-                  <div>{video.channelTitle}</div>
+                  {channels ? <div>{video.channelTitle}</div> : null}
                   <div>{formatRelative(video.aired)}</div>
                 </div>
               </div>

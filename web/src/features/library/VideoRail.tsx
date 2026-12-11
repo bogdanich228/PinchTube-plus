@@ -14,6 +14,7 @@ import { urls } from '../../shared/api/types';
 import { VideoCard } from './VideoCard';
 import { IconChevronLeft, IconChevronRight } from '../../shared/ui/Icons';
 import { useI18n } from '../../shared/i18n';
+import { useVisibleSections } from '../auth/useVisibleSections';
 
 interface Props {
   title: string;
@@ -25,6 +26,7 @@ interface Props {
 
 export function VideoRail({ title, items, channel, link, showChannel = true }: Props) {
   const { t } = useI18n();
+  const { channels } = useVisibleSections();
   const railRef = useRef<HTMLDivElement>(null);
 
   /** The arrow buttons scroll by most of a screen's width. */
@@ -40,7 +42,7 @@ export function VideoRail({ title, items, channel, link, showChannel = true }: P
     <section className="section">
       {/* Heading: avatar, title, "See all" */}
       <div className="section-head">
-        {channel ? (
+        {channel && channels ? (
           <Link to={`/channel/${channel.id}`}>
             <img
               className="avatar"
@@ -71,8 +73,8 @@ export function VideoRail({ title, items, channel, link, showChannel = true }: P
             <VideoCard
               key={video.id}
               video={video}
-              showChannel={showChannel}
-              showAvatar={!channel}
+              showChannel={showChannel && channels}
+              showAvatar={!channel || !channels}
               thumbWidth={480}
             />
           ))}

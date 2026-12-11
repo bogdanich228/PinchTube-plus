@@ -15,6 +15,7 @@ import {
 } from '../../../shared/ui/Icons';
 import { linkify } from '../linkify';
 import { useI18n } from '../../../shared/i18n';
+import { useVisibleSections } from '../../auth/useVisibleSections';
 
 interface WatchVideoDetailsProps {
   video: WatchPayload['video'];
@@ -69,6 +70,7 @@ export function WatchVideoDetails({
   onSeek,
 }: WatchVideoDetailsProps) {
   const { t } = useI18n();
+  const visible = useVisibleSections();
   const channel = (
     <>
       <img
@@ -92,13 +94,13 @@ export function WatchVideoDetails({
       {/* Channel, then the action buttons */}
       <div className="watch-meta">
         {/* A playlist can let someone play a video from a channel they have no access to. */}
-        {channelAccessible === false ? (
+        {visible.channels ? (channelAccessible === false ? (
           <div className="watch-channel">{channel}</div>
         ) : (
           <Link className="watch-channel" to={`/channel/${video.channelId}`}>
             {channel}
           </Link>
-        )}
+        )) : null}
 
         <div className="watch-actions">
           {userIsAdmin ? (
@@ -167,7 +169,7 @@ export function WatchVideoDetails({
         {(video.plot?.length ?? 0) > 160 ? <button onClick={onExpandedChange}>{expanded ? t('watch.showLess') : t('watch.showMore')}</button> : null}
       </div>
 
-      {producers.length ? (
+      {visible.producers && producers.length ? (
         <section className="video-producers" aria-label={t('watch.producers')}>
           <h2>{t('watch.producers')}</h2>
           <div className="producer-row">
@@ -181,7 +183,7 @@ export function WatchVideoDetails({
         </section>
       ) : null}
 
-      {actors.length ? (
+      {visible.actors && actors.length ? (
         <section className="video-actors" aria-label={t('watch.actors')}>
           <h2>{t('watch.actors')}</h2>
           <div className="actor-row">
@@ -195,7 +197,7 @@ export function WatchVideoDetails({
         </section>
       ) : null}
 
-      {tags.length ? (
+      {visible.tags && tags.length ? (
         <section className="video-tags" aria-label={t('watch.tags')}>
           <h2>{t('watch.tags')}</h2>
           <div className="tag-row">{tags.map((tag) => <Link className="tag-chip" key={tag.id} to={`/tag/${tag.id}`}>#{tag.name}</Link>)}</div>

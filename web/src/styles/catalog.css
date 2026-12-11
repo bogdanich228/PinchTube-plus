@@ -77,6 +77,7 @@
 .tag-chip:hover { background: color-mix(in srgb, var(--accent) 20%, var(--surface)); }
 .tag-create { display: flex; gap: 10px; max-width: 460px; margin-bottom: 18px; }
 .tag-create .input { flex: 1; }
+.catalog-actions { display: flex; gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
 .tag-manager { display: flex; flex-wrap: wrap; gap: 10px; }
 .tag-manager-row { display: inline-flex; align-items: center; gap: 8px; }
 .tag-manager-row .icon-btn { width: 30px; height: 30px; }

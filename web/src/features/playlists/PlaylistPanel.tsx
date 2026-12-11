@@ -13,6 +13,7 @@ import type { PlaylistPlayback } from '../playlists/playlist-playback';
 import { Thumb } from '../library/VideoCard';
 import { IconClose, IconPlay, IconRepeat, IconShuffle } from '../../shared/ui/Icons';
 import { useI18n } from '../../shared/i18n';
+import { useVisibleSections } from '../auth/useVisibleSections';
 
 /**
  * The box beside the player while a playlist plays: the list in play order,
@@ -28,6 +29,7 @@ export function PlaylistPanel({
   onClose: () => void;
 }) {
   const { t } = useI18n();
+  const { channels } = useVisibleSections();
   const { playlist, playOrder, shuffle, loop, toggleShuffle, toggleLoop } = playback;
   const listRef = useRef<HTMLDivElement>(null);
   const index = playOrder.findIndex((item) => item.id === currentId);
@@ -98,7 +100,7 @@ export function PlaylistPanel({
               </span>
               <span className="qp-text">
                 <span className="qp-title">{video.title}</span>
-                <span className="qp-channel">{video.channelTitle}</span>
+                {channels ? <span className="qp-channel">{video.channelTitle}</span> : null}
               </span>
             </Link>
           );

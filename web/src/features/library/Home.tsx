@@ -14,9 +14,11 @@ import type { HomeRowDto } from '../../shared/api/types';
 import { VideoRail } from '../library/VideoRail';
 import { EmptyState, SkeletonGrid } from '../../shared/ui/Common';
 import { useI18n } from '../../shared/i18n';
+import { useVisibleSections } from '../auth/useVisibleSections';
 
 export function Home() {
   const { t } = useI18n();
+  const { channels } = useVisibleSections();
   const [rows, setRows] = useState<HomeRowDto[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -55,7 +57,7 @@ export function Home() {
 
   return (
     <div>
-      {rows.map((row) => (
+      {rows.filter((row) => channels || !row.channel).map((row) => (
         <VideoRail
           key={row.id}
           title={row.title}

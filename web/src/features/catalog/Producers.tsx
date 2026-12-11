@@ -48,13 +48,18 @@ export function Producers() {
   const remove = async (producer: ProducerDto) => { if (!window.confirm(t('catalog.people.deleteConfirm', { name: producer.name }))) return; await api.del(`/api/producers/${producer.id}`); await load(); };
   if (!producers) return <Spinner center />;
   return <div className="page producers-page">
-    <div className="section-head"><h1 className="page-title">{t('nav.producers')}</h1>{user?.isAdmin ? <button className="btn primary" onClick={() => setEditing(null)}><IconPlus /> {t('catalog.people.addProducer')}</button> : null}</div>
+    <div className="section-head"><h1 className="page-title">{t('nav.producers')}</h1><div className="catalog-actions"><Link className="btn" to="/producers/unassigned">{t('catalog.people.withoutProducers')}</Link>{user?.isAdmin ? <button className="btn primary" onClick={() => setEditing(null)}><IconPlus /> {t('catalog.people.addProducer')}</button> : null}</div></div>
     {!producers.length ? <EmptyState title={t('catalog.people.noProducers')} message={user?.isAdmin ? t('catalog.people.empty.admin', { type: t('nav.producers').toLowerCase() }) : t('catalog.people.noneAdded', { type: t('nav.producers').toLowerCase() })} /> : <div className="producer-grid">{producers.map((producer) => <article className="producer-card" key={producer.id}>
       <Link className="producer-card-link" to={`/producer/${producer.id}`}><img src={urls.producerImage(producer.id, producer.imageVersion)} alt="" onError={(event) => { event.currentTarget.style.opacity = '0'; }} /><div><h2>{producer.name}</h2><p>{t('common.videos', { count: producer.videoCount ?? 0 })}</p></div></Link>
       {user?.isAdmin ? <div className="producer-card-actions"><button className="btn" onClick={() => setEditing(producer)}>{t('catalog.people.edit')}</button><button className="icon-btn danger" title={t('catalog.people.deleteProducer')} aria-label={t('catalog.people.deleteProducer')} onClick={() => void remove(producer)}><IconTrash /></button></div> : null}
     </article>)}</div>}
     {editing !== undefined ? <ProducerDialog producer={editing ?? undefined} onSaved={() => void load()} onClose={() => setEditing(undefined)} /> : null}
   </div>;
+}
+
+export function VideosWithoutProducers() {
+  const { t } = useI18n();
+  return <div><section className="producer-hero"><div><h1>{t('catalog.people.withoutProducers')}</h1><p>{t('catalog.people.withoutProducersDescription')}</p></div></section><VideoBrowser withoutProducers emptyTitle={t('catalog.people.noVideosWithoutProducers')} emptyMessage={t('catalog.people.allHaveProducers')} /></div>;
 }
 
 export function Producer() {

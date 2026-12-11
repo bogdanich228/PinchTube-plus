@@ -45,6 +45,8 @@ import { LanguageMenu, LanguageMenuItem } from '../../shared/i18n/LanguageSelect
 import { useI18n, type TranslationKey } from '../../shared/i18n';
 import { DISPLAY_NAME } from '../../shared/brand';
 
+type OptionalSection = 'channels' | 'tags' | 'actors' | 'producers';
+
 /** The logo, sized for the header. */
 function BrandMark() {
   return <LogoMark className="brand-mark" />;
@@ -55,12 +57,12 @@ const NAV = [
   { to: '/', label: 'nav.home', Icon: IconHome, end: true, tab: null },
   { to: '/history', label: 'nav.watchHistory', Icon: IconHistory, end: false, tab: null },
   { to: '/videos', label: 'nav.allVideos', Icon: IconGrid, end: false, tab: null },
-  { to: '/channels', label: 'nav.channels', Icon: IconChannels, end: false, tab: null },
+  { to: '/channels', label: 'nav.channels', Icon: IconChannels, end: false, tab: null, section: 'channels' as OptionalSection },
   { to: '/queue', label: 'account.queue', Icon: IconQueue, end: false, tab: null },
   { to: '/playlists', label: 'nav.playlists', Icon: IconPlaylist, end: false, tab: null },
-  { to: '/producers', label: 'nav.producers', Icon: IconProducer, end: false, tab: null },
-  { to: '/actors', label: 'nav.actors', Icon: IconActor, end: false, tab: null },
-  { to: '/tags', label: 'nav.tags', Icon: IconMore, end: false, tab: null },
+  { to: '/producers', label: 'nav.producers', Icon: IconProducer, end: false, tab: null, section: 'producers' as OptionalSection },
+  { to: '/actors', label: 'nav.actors', Icon: IconActor, end: false, tab: null, section: 'actors' as OptionalSection },
+  { to: '/tags', label: 'nav.tags', Icon: IconMore, end: false, tab: null, section: 'tags' as OptionalSection },
 ];
 
 /** Replaces the regular side navigation while the Settings page is open. */
@@ -112,7 +114,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const settingsSidebar = location.pathname === '/settings';
   const sidebarItems = settingsSidebar
     ? SETTINGS_NAV.filter((item) => !item.admin || user?.isAdmin)
-    : NAV;
+    : NAV.filter((item) => !('section' in item) || settings?.appearance.visibleSections[item.section] !== false);
   useDeleteWatchedDownloads(location.pathname);
   const [query, setQuery] = useState('');
   const [navOpen, setNavOpen] = useState(false);
@@ -135,6 +137,12 @@ export function AppShell({ children }: { children: ReactNode }) {
       : location.pathname.startsWith('/producer') || location.pathname.startsWith('/actor')
         ? 'library'
         : location.pathname.startsWith('/tag') ? 'other' : null;
+  const visibleSections = settings?.appearance.visibleSections;
+  const channelsVisible = visibleSections?.channels !== false;
+  const actorsVisible = visibleSections?.actors !== false;
+  const producersVisible = visibleSections?.producers !== false;
+  const tagsVisible = visibleSections?.tags !== false;
+  const peopleVisible = actorsVisible || producersVisible;
 
   // Close the drawer on navigation, and whenever theater mode is left.
   useEffect(() => {
@@ -308,18 +316,18 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       </header>
 
-      {mobileSection ? (
+      {mobileSection && (mobileSection !== 'library' || peopleVisible) && (mobileSection !== 'other' || tagsVisible) ? (
         <nav className="mobile-section-tabs" aria-label={t('nav.library')}>
           {mobileSection === 'videos' ? (
             <>
               <Link to="/videos" className={location.pathname.startsWith('/videos') ? 'active' : ''}>{t('nav.allVideos')}</Link>
-              <Link to="/channels" className={location.pathname.startsWith('/channel') ? 'active' : ''}>{t('nav.channels')}</Link>
+              {channelsVisible ? <Link to="/channels" className={location.pathname.startsWith('/channel') ? 'active' : ''}>{t('nav.channels')}</Link> : null}
               <Link to="/playlists" className={location.pathname.startsWith('/playlist') ? 'active' : ''}>{t('nav.playlists')}</Link>
             </>
           ) : mobileSection === 'library' ? (
             <>
-              <Link to="/producers" className={location.pathname.startsWith('/producer') ? 'active' : ''}>{t('nav.producers')}</Link>
-              <Link to="/actors" className={location.pathname.startsWith('/actor') ? 'active' : ''}>{t('nav.actors')}</Link>
+              {producersVisible ? <Link to="/producers" className={location.pathname.startsWith('/producer') ? 'active' : ''}>{t('nav.producers')}</Link> : null}
+              {actorsVisible ? <Link to="/actors" className={location.pathname.startsWith('/actor') ? 'active' : ''}>{t('nav.actors')}</Link> : null}
             </>
           ) : <>
             <Link to="/tags" className={location.pathname.startsWith('/tag') ? 'active' : ''}>{t('nav.tags')}</Link>
@@ -373,8 +381,8 @@ export function AppShell({ children }: { children: ReactNode }) {
       <nav className="tabbar">
         <Link to="/" className={location.pathname === '/' ? 'tab active' : 'tab'}><IconHome /><span>{t('nav.home')}</span></Link>
         <Link to="/videos" className={mobileSection === 'videos' ? 'tab active' : 'tab'}><IconGrid /><span>{t('nav.videos')}</span></Link>
-        <Link to="/producers" className={mobileSection === 'library' ? 'tab active' : 'tab'}><IconLibrary /><span>{t('nav.library')}</span></Link>
-        <Link to="/tags" className={mobileSection === 'other' ? 'tab active' : 'tab'}><IconMore /><span>{t('nav.other')}</span></Link>
+        {peopleVisible ? <Link to={producersVisible ? '/producers' : '/actors'} className={mobileSection === 'library' ? 'tab active' : 'tab'}><IconLibrary /><span>{t('nav.library')}</span></Link> : null}
+        {tagsVisible ? <Link to="/tags" className={mobileSection === 'other' ? 'tab active' : 'tab'}><IconMore /><span>{t('nav.other')}</span></Link> : null}
         <Link to="/account" className={location.pathname === '/account' ? 'tab active tab-account' : 'tab tab-account'} aria-label={t('account.account')}>{(user?.username?.trim().charAt(0) || 'U').toUpperCase()}</Link>
       </nav>
     </div>

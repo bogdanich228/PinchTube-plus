@@ -107,6 +107,11 @@ describe('API integration and access control', () => {
     expect(metadata.statusCode).toBe(200);
     expect(json(metadata)).toMatchObject({ video: { id: 'alpha', title: 'Edited Alpha' }, actors: [{ id: actor.id }], producers: [{ id: producer.id }], tags: [{ id: tag.id }] });
     expect(json<VideoList>(await app.inject({ method: 'GET', url: `/api/videos?actor=${actor.id}`, headers: { cookie: adminCookie } }))).toMatchObject({ total: 1 });
+    expect(json<VideoList>(await app.inject({ method: 'GET', url: '/api/videos?withoutActors=1', headers: { cookie: adminCookie } }))).toMatchObject({ total: 1, items: [{ id: 'bravo' }] });
+    expect(json<VideoList>(await app.inject({ method: 'GET', url: '/api/videos?withoutProducers=1', headers: { cookie: adminCookie } }))).toMatchObject({ total: 1, items: [{ id: 'bravo' }] });
+    const savedSections = await app.inject({ method: 'PUT', url: '/api/settings', headers: { ...jsonHeaders, cookie: adminCookie }, payload: { appearance: { visibleSections: { actors: false } } } });
+    expect(savedSections.statusCode).toBe(200);
+    expect(json<{ settings: { appearance: { visibleSections: Record<string, boolean> } } }>(savedSections).settings.appearance.visibleSections).toEqual({ channels: true, tags: true, actors: false, producers: true });
     expect((await app.inject({ method: 'PUT', url: '/api/videos/alpha/metadata', headers: { ...jsonHeaders, cookie: adminCookie }, payload: { title: 'Invalid producer selection', producerIds: [producer.id, 'missing'] } })).statusCode).toBe(400);
   });
 });

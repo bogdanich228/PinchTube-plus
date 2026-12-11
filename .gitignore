@@ -12,6 +12,7 @@ data/
 media/
 .data/
 .cache/
+.obsidian/
 *.db
 *.db-wal
 *.db-shm

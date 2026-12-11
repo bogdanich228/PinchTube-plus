@@ -22,9 +22,11 @@ import { Thumb } from '../library/VideoCard';
 import { formatCount, formatDuration, formatRelative } from '../../shared/utils/format';
 import { IconClose, IconEdit, IconPlay, IconShuffle, IconTrash } from '../../shared/ui/Icons';
 import { useI18n } from '../../shared/i18n';
+import { useVisibleSections } from '../auth/useVisibleSections';
 
 export function Playlist() {
   const { t } = useI18n();
+  const { channels } = useVisibleSections();
   const { id = '' } = useParams();
   const navigate = useNavigate();
   const { settings } = useApp();
@@ -125,7 +127,7 @@ export function Playlist() {
           <h3 className="card-title">{video.title}</h3>
         </Link>
         <div className="card-meta">
-          <div>{video.channelTitle}</div>
+          {channels ? <div>{video.channelTitle}</div> : null}
           <div>{formatRelative(video.aired)}</div>
         </div>
       </div>

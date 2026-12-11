@@ -40,6 +40,7 @@ import { ChannelCard, Dialog, EmptyState, Select, Spinner } from '../../shared/u
 import { DownloadedBadge } from '../library/VideoCard';
 import { IconClose, IconTrash } from '../../shared/ui/Icons';
 import { useI18n } from '../../shared/i18n';
+import { useVisibleSections } from '../auth/useVisibleSections';
 
 /** The sort used until another is picked: the order things were downloaded in. */
 const DEFAULT_SORT = 'saved_desc';
@@ -94,11 +95,12 @@ const totalSize = (videos: OfflineVideo[]) => videos.reduce((sum, video) => sum 
 /** The whole Downloads page. */
 export function Downloads() {
   const { settings } = useApp();
+  const { channels } = useVisibleSections();
   const { t } = useI18n();
   const { items, error } = useDownloads();
   const [sort, setSort] = useSort();
   const [confirming, setConfirming] = useState(false);
-  const byChannel = settings?.ui.downloadsByChannel === true;
+  const byChannel = channels && settings?.ui.downloadsByChannel === true;
 
   return (
     <div style={{ maxWidth: byChannel ? undefined : 900 }}>
@@ -143,6 +145,7 @@ export function Downloads() {
 /** One channel's downloads, reached from the channel grid. */
 export function DownloadsChannel() {
   const { t } = useI18n();
+  const { channels } = useVisibleSections();
   const { key = '' } = useParams();
   const { items, error } = useDownloads();
   const [sort, setSort] = useSort();
@@ -155,7 +158,7 @@ export function DownloadsChannel() {
       {/* Avatar, name and what is downloaded from the channel */}
       <div className="channel-hero">
         <div className="channel-hero-body">
-          {channelId ? (
+          {channels && channelId ? (
             <img
               className="avatar-lg"
               src={urls.channelArt(channelId, 'poster', 240)}
@@ -166,7 +169,7 @@ export function DownloadsChannel() {
             />
           ) : null}
           <div style={{ minWidth: 0 }}>
-            <h1>{title}</h1>
+            <h1>{channels ? title : t('download.title')}</h1>
             <div className="sub">
               {videos ? t('download.channelSummary', { count: t('common.videos', { count: videos.length }), size: formatBytes(totalSize(videos)) }) : null}
             </div>
@@ -272,6 +275,7 @@ function ChannelGrid({ items }: { items: OfflineVideo[] }) {
 /** Downloaded videos as rows, each with a button to remove it. */
 function VideoList({ items }: { items: OfflineVideo[] }) {
   const { user } = useApp();
+  const { channels } = useVisibleSections();
   const { t, locale } = useI18n();
   return (
     <>
@@ -288,7 +292,7 @@ function VideoList({ items }: { items: OfflineVideo[] }) {
               <h3 className="card-title">{video.title}</h3>
             </Link>
             <div className="card-meta">
-              <div>{video.channelTitle}</div>
+              {channels ? <div>{video.channelTitle}</div> : null}
               <div>
                 {t('download.saved', { quality: video.qualityLabel, size: formatBytes(video.size), date: formatRelative(video.savedAt, locale) })}
               </div>

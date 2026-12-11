@@ -21,6 +21,12 @@ export const defaultSettings: AppSettings = {
     dimWatched: true,
     channelLayout: 'auto',
     animateMenu: true,
+    visibleSections: {
+      channels: true,
+      tags: true,
+      actors: true,
+      producers: true,
+    },
   },
   home: {
     rows: [

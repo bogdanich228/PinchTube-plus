@@ -9,12 +9,14 @@
 import { useSearchParams } from 'react-router-dom';
 import { VideoBrowser } from '../library/VideoBrowser';
 import { useI18n } from '../../shared/i18n';
+import { useVisibleSections } from '../auth/useVisibleSections';
 
 /** Every video in the library the user may see. */
 export function Videos() {
   const { t } = useI18n();
+  const { producers } = useVisibleSections();
   const [params] = useSearchParams();
-  const producerId = params.get('producer') ?? undefined;
+  const producerId = producers ? params.get('producer') ?? undefined : undefined;
   return (
     <div>
       <h1 className="page-title">{t('catalog.videos.title')}</h1>
