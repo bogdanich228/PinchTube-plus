@@ -112,6 +112,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const { count: queueCount, queueMode, setQueueMode } = useQueue();
   const navigate = useNavigate();
   const location = useLocation();
+  const shortsRoute = location.pathname === '/shorts';
   const [params] = useSearchParams();
   const settingsSidebar = location.pathname === '/settings';
   const sidebarItems = settingsSidebar
@@ -201,7 +202,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <div
-      className={`app card-${settings?.appearance.cardSize ?? 'md'}${theaterLayout ? ' theater' : ''}${
+      className={`app card-${settings?.appearance.cardSize ?? 'md'}${theaterLayout ? ' theater' : ''}${shortsRoute ? ' shorts-route' : ''}${
         sidebarCompact ? ' sidebar-compact' : ''
       }${
         drawerArmed && settings?.appearance.animateMenu !== false ? ' drawer-animated' : ''
@@ -319,7 +320,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       </header>
 
-      {mobileSection && (mobileSection !== 'library' || peopleVisible) && (mobileSection !== 'other' || tagsVisible) ? (
+      {mobileSection && !shortsRoute && (mobileSection !== 'library' || peopleVisible) && (mobileSection !== 'other' || tagsVisible) ? (
         <nav className="mobile-section-tabs" aria-label={t('nav.library')}>
           {mobileSection === 'videos' ? (
             <>
