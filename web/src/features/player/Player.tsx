@@ -24,6 +24,8 @@
  *     it is skipped
  *   - keyboard shortcuts, double-tap to seek, swipe gestures for volume and
  *     brightness in fullscreen, and lock-screen / notification controls
+ *   - on touch screens, hidden controls cannot receive a tap: the first tap
+ *     returns the controls and the next one can use them
  *   - an optional fade-out on pause, resuming where you left off, and
  *     saving progress every few seconds through the onProgress callback
  *   - the "Stats for nerds" panel (StatsPanel.tsx)
@@ -726,7 +728,9 @@ export const Player = forwardRef<PlayerHandle, PlayerProps>(function Player(
       ref={containerRef}
       className={`player ${styleScope}${fullscreen ? ' fullscreen' : ''}${
         fsNotice ? ' fs-notice' : ''
-      }${fullscreen && playing && !controlsVisible ? ' hide-cursor' : ''} player-sticky`}
+      }${fullscreen && playing && !controlsVisible ? ' hide-cursor' : ''}${
+        playing && !controlsVisible ? ' controls-hidden' : ''
+      } player-sticky`}
       onPointerDown={onSurfacePointer}
       onPointerMove={onSurfaceMove}
       onPointerUp={onSurfaceUp}

@@ -64,6 +64,17 @@
   pointer-events: auto;
 }
 
+/* Hidden controls are only transparent by default, so their buttons would
+   otherwise still receive a tap. Let a touch reach the player surface instead:
+   its gesture handler restores the controls without pausing or seeking.
+   Mouse controls stay active because hovering already reveals the overlay. */
+@media (hover: none) {
+  .player.controls-hidden .player-controls,
+  .player.controls-hidden .player-bigplay {
+    pointer-events: none;
+  }
+}
+
 @media (pointer: coarse) {
   .player.fullscreen.fs-notice .player-controls {
     padding-bottom: 68px;
