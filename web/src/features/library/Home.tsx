@@ -12,13 +12,17 @@ import { Link } from 'react-router-dom';
 import { api } from '../../shared/api/client';
 import type { HomeRowDto } from '../../shared/api/types';
 import { VideoRail } from '../library/VideoRail';
+import { ShortsCard } from './VideoCard';
 import { EmptyState, SkeletonGrid } from '../../shared/ui/Common';
 import { useI18n } from '../../shared/i18n';
 import { useVisibleSections } from '../auth/useVisibleSections';
+import { useApp } from '../auth/app-context';
 
 export function Home() {
   const { t } = useI18n();
-  const { channels } = useVisibleSections();
+  const { channels, shorts } = useVisibleSections();
+  const { settings } = useApp();
+  const shortsSettings = settings?.shorts;
   const [rows, setRows] = useState<HomeRowDto[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -36,7 +40,7 @@ export function Home() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [shortsSettings?.autoClassifyVertical, shortsSettings?.autoClassifyDuration, shortsSettings?.maxDurationSeconds]);
 
   if (error) return <div className="notice error">{error}</div>;
   if (!rows) return <SkeletonGrid count={8} />;
@@ -57,11 +61,12 @@ export function Home() {
 
   return (
     <div>
+      {shorts ? (() => { const items = rows.flatMap((row) => row.items).filter((video, index, list) => video.isShort && list.findIndex((candidate) => candidate.id === video.id) === index); return items.length ? <section className="section shorts-group"><div className="section-head"><h2>{t('shorts.title')}</h2><Link className="section-more" to="/shorts">{t('catalog.rail.seeAll')}</Link></div><div className="shorts-rail">{items.map((video) => <ShortsCard key={video.id} video={video} />)}</div></section> : null; })() : null}
       {rows.filter((row) => channels || !row.channel).map((row) => (
         <VideoRail
           key={row.id}
           title={row.title}
-          items={row.items}
+          items={shorts ? row.items.filter((video) => !video.isShort) : row.items}
           channel={row.channel}
           link={row.link}
           showChannel={!row.channel}

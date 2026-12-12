@@ -81,7 +81,8 @@ export function Watch() {
     }
   };
 
-  const { data, setData, error, watched, setWatched, onProgress, toggleWatched } = useWatchVideoData(id, setExpanded);
+  const shortsRevision = settings ? `${settings.shorts.autoClassifyVertical}:${settings.shorts.autoClassifyDuration}:${settings.shorts.maxDurationSeconds}` : undefined;
+  const { data, setData, error, watched, setWatched, onProgress, toggleWatched } = useWatchVideoData(id, setExpanded, shortsRevision);
   useEffect(() => {
     if (shortsVisible && data?.video.isShort && !regularPlayer) navigate(`/shorts?video=${encodeURIComponent(data.video.id)}`, { replace: true });
   }, [data?.video.id, data?.video.isShort, navigate, regularPlayer, shortsVisible]);

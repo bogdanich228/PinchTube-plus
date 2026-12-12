@@ -74,5 +74,5 @@ export const defaultSettings: AppSettings = {
     autoDeleteWatchedDownloads: false,
     autoDeleteSince: 0,
   },
-  shorts: { autoClassifyVertical: true },
+  shorts: { autoClassifyVertical: true, autoClassifyDuration: false, maxDurationSeconds: 60 },
 };

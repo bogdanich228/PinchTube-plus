@@ -13,10 +13,10 @@ import { Player } from '../player/Player';
 
 /** Windowed feed: the existing Player is the sole media element. */
 export function Shorts() {
-  const { t } = useI18n(); const { user, dataSaver } = useApp(); const [params] = useSearchParams(); const requestedId = params.get('video');
+  const { t } = useI18n(); const { user, dataSaver, settings } = useApp(); const [params] = useSearchParams(); const requestedId = params.get('video');
   const [items, setItems] = useState<VideoDto[]>([]); const [index, setIndex] = useState(0); const [payload, setPayload] = useState<WatchPayload | null>(null);
   const [loading, setLoading] = useState(true); const [error, setError] = useState(false); const [editing, setEditing] = useState(false); const [saving, setSaving] = useState(false); const wheelLock = useRef(false); const touchStartY = useRef<number | null>(null);
-  useEffect(() => { let cancelled = false; setLoading(true); setError(false); api.get<{ items: VideoDto[] }>('/api/videos?shorts=1&limit=50&sort=added_desc').then(({ items: next }) => { if (cancelled) return; setItems(next); const found = next.findIndex((item) => item.id === requestedId); setIndex(found >= 0 ? found : 0); }).catch(() => !cancelled && setError(true)).finally(() => !cancelled && setLoading(false)); return () => { cancelled = true; }; }, [requestedId]);
+  useEffect(() => { let cancelled = false; setLoading(true); setError(false); api.get<{ items: VideoDto[] }>('/api/videos?shorts=1&limit=50&sort=added_desc').then(({ items: next }) => { if (cancelled) return; setItems(next); const found = next.findIndex((item) => item.id === requestedId); setIndex(found >= 0 ? found : 0); }).catch(() => !cancelled && setError(true)).finally(() => !cancelled && setLoading(false)); return () => { cancelled = true; }; }, [requestedId, settings?.shorts.autoClassifyVertical, settings?.shorts.autoClassifyDuration, settings?.shorts.maxDurationSeconds]);
   const move = useCallback((direction: number) => setIndex((current) => Math.max(0, Math.min(items.length - 1, current + direction))), [items.length]);
   const selected = items[index];
   useEffect(() => { if (!selected) { setPayload(null); return; } let cancelled = false; setPayload(null); setEditing(false); api.get<WatchPayload>(`/api/videos/${selected.id}`).then((next) => { if (!cancelled) setPayload(next); }).catch(() => !cancelled && setError(true)); return () => { cancelled = true; }; }, [selected?.id]);

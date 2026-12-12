@@ -1,4 +1,5 @@
 import { db } from '../../db/index.js';
+import { getSettings } from '../settings/settings.service.js';
 import type { ActorDto, ProducerDto, TagDto, VideoRow } from './video.types.js';
 
 const SELECT_BASE = `
@@ -74,8 +75,9 @@ export function replaceVideoRelations(videoId: string, actorIds: string[], produ
   })();
 }
 export function setShortMode(videoId: string, mode: 'auto' | 'short' | 'regular'): void { db.prepare('UPDATE videos SET short_mode = ? WHERE id = ?').run(mode, videoId); }
-export function classifyAllVertical(): number {
-  return db.prepare("UPDATE videos SET short_mode = 'auto' WHERE short_mode = 'auto' AND width IS NOT NULL AND height IS NOT NULL AND height > width").run().changes;
+export function countAutoClassified(): number {
+  const settings = getSettings().shorts;
+  return (db.prepare("SELECT COUNT(*) AS count FROM videos WHERE short_mode = 'auto' AND ((@vertical = 1 AND width IS NOT NULL AND height IS NOT NULL AND height > width) OR (@duration = 1 AND duration IS NOT NULL AND duration > 0 AND duration <= @maxDuration))").get({ vertical: settings.autoClassifyVertical ? 1 : 0, duration: settings.autoClassifyDuration ? 1 : 0, maxDuration: settings.maxDurationSeconds }) as { count: number }).count;
 }
 export interface ThumbnailSourceRow { thumb: string | null; channel_id: string; path: string; duration: number | null; mtime: number | null; }
 export function thumbnailSource(videoId: string): ThumbnailSourceRow | undefined {

@@ -140,5 +140,7 @@ export function clampSettings(settings: AppSettings): void {
   settings.appearance.sponsorColor = colourSetting(settings.appearance.sponsorColor, 'green');
   settings.playback.sponsorAutoSkip = settings.playback.sponsorAutoSkip === true;
   settings.shorts.autoClassifyVertical = settings.shorts.autoClassifyVertical !== false;
+  settings.shorts.autoClassifyDuration = settings.shorts.autoClassifyDuration === true;
+  settings.shorts.maxDurationSeconds = clampInt(settings.shorts.maxDurationSeconds, 1, 86_400, 60);
   if (!HWACCEL_MODES.includes(settings.transcode.hwaccel)) settings.transcode.hwaccel = 'auto';
 }

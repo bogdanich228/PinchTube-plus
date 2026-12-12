@@ -51,11 +51,17 @@ export function queryVideos(viewer: Viewer, options: QueryOptions): { items: Vid
   if (options.watched === 'unwatched') where.push('COALESCE(p.watched, 0) = 0');
   if (options.history) where.push('p.updated_at IS NOT NULL');
   if (options.shorts) {
-    where.push("(v.short_mode = 'short' OR (v.short_mode = 'auto' AND v.height > v.width AND @autoShorts = 1))");
-    params.autoShorts = getSettings().shorts.autoClassifyVertical ? 1 : 0;
+    where.push("(v.short_mode = 'short' OR (v.short_mode = 'auto' AND ((@autoVertical = 1 AND v.width IS NOT NULL AND v.height IS NOT NULL AND v.height > v.width) OR (@autoDuration = 1 AND v.duration IS NOT NULL AND v.duration > 0 AND v.duration <= @maxShortDuration))))");
+    const shorts = getSettings().shorts;
+    params.autoVertical = shorts.autoClassifyVertical ? 1 : 0;
+    params.autoDuration = shorts.autoClassifyDuration ? 1 : 0;
+    params.maxShortDuration = shorts.maxDurationSeconds;
   } else if (options.shorts === false) {
-    where.push("(v.short_mode = 'regular' OR (v.short_mode = 'auto' AND (v.width IS NULL OR v.height IS NULL OR v.height <= v.width OR @autoShorts = 0)))");
-    params.autoShorts = getSettings().shorts.autoClassifyVertical ? 1 : 0;
+    where.push("(v.short_mode = 'regular' OR (v.short_mode = 'auto' AND NOT ((@autoVertical = 1 AND v.width IS NOT NULL AND v.height IS NOT NULL AND v.height > v.width) OR (@autoDuration = 1 AND v.duration IS NOT NULL AND v.duration > 0 AND v.duration <= @maxShortDuration))))");
+    const shorts = getSettings().shorts;
+    params.autoVertical = shorts.autoClassifyVertical ? 1 : 0;
+    params.autoDuration = shorts.autoClassifyDuration ? 1 : 0;
+    params.maxShortDuration = shorts.maxDurationSeconds;
   }
   const whereSql = `WHERE ${where.join(' AND ')}`;
   const limit = Math.min(200, Math.max(1, options.limit ?? settingsFor(viewer.id).ui.pageSize));

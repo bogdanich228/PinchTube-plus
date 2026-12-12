@@ -1,10 +1,14 @@
 import type { SubtitleTrack, VideoDto, VideoRow, Viewer } from './video.types.js';
 import { getSettings } from '../settings/settings.service.js';
 
-export function isShort(row: Pick<VideoRow, 'short_mode' | 'width' | 'height'>): boolean {
+export function isShort(row: Pick<VideoRow, 'short_mode' | 'width' | 'height'> & { duration?: number | null }): boolean {
   if (row.short_mode === 'short') return true;
   if (row.short_mode === 'regular') return false;
-  return getSettings().shorts.autoClassifyVertical && row.width !== null && row.height !== null && row.height > row.width;
+  const shorts = getSettings().shorts;
+  const vertical = shorts.autoClassifyVertical && row.width !== null && row.height !== null && row.height > row.width;
+  const seconds = row.duration;
+  const duration = shorts.autoClassifyDuration && typeof seconds === 'number' && Number.isFinite(seconds) && seconds > 0 && seconds <= shorts.maxDurationSeconds;
+  return vertical || duration;
 }
 
 const LANG_NAMES: Record<string, string> = {

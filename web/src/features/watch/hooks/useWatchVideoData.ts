@@ -4,7 +4,7 @@ import type { WatchPayload } from '../../../shared/api/types';
 import { useI18n } from '../../../shared/i18n';
 
 /** Loads the watch payload and owns the watched/progress mutations for one video. */
-export function useWatchVideoData(id: string, setExpanded: (expanded: boolean) => void) {
+export function useWatchVideoData(id: string, setExpanded: (expanded: boolean) => void, shortsRevision?: string) {
   const { t } = useI18n();
   const tRef = useRef(t);
   tRef.current = t;
@@ -33,7 +33,7 @@ export function useWatchVideoData(id: string, setExpanded: (expanded: boolean) =
     return () => {
       cancelled = true;
     };
-  }, [id]);
+  }, [id, shortsRevision]);
 
   const onProgress = useCallback(
     (position: number, duration: number) => {

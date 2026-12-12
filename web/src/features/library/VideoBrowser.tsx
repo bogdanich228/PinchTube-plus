@@ -13,10 +13,11 @@ import { useSearchParams } from 'react-router-dom';
 import { api } from '../../shared/api/client';
 import type { VideoDto } from '../../shared/api/types';
 import { useApp } from '../auth/app-context';
-import { VideoCard } from './VideoCard';
+import { ShortsCard, VideoCard } from './VideoCard';
 import { EmptyState, Select, SkeletonGrid } from '../../shared/ui/Common';
 import { IconChevronLeft, IconChevronRight, IconEye, IconEyeOff } from '../../shared/ui/Icons';
 import { useI18n } from '../../shared/i18n';
+import { useVisibleSections } from '../auth/useVisibleSections';
 
 // One pill cycles through the three states rather than two competing toggles.
 const WATCHED_CYCLE = ['all', 'unwatched', 'watched'] as const;
@@ -51,7 +52,9 @@ export function VideoBrowser({
   emptyMessage,
 }: Props) {
   const { t } = useI18n();
+  const { shorts: shortsVisible } = useVisibleSections();
   const { settings } = useApp();
+  const shortsSettings = settings?.shorts;
   const [params, setParams] = useSearchParams();
   const [items, setItems] = useState<VideoDto[] | null>(null);
   const [total, setTotal] = useState(0);
@@ -105,7 +108,7 @@ export function VideoBrowser({
     return () => {
       cancelled = true;
     };
-  }, [channelId, actorId, producerId, tagId, untagged, withoutActors, withoutProducers, search, history, sort, page, watched]);
+  }, [channelId, actorId, producerId, tagId, untagged, withoutActors, withoutProducers, search, history, sort, page, watched, shortsSettings?.autoClassifyVertical, shortsSettings?.autoClassifyDuration, shortsSettings?.maxDurationSeconds]);
 
   const lastPage = Math.max(1, Math.ceil(total / pageSize));
   const watchedLabels: Record<string, string> = {
@@ -164,11 +167,12 @@ export function VideoBrowser({
       ) : items.length === 0 ? (
         <EmptyState title={emptyTitle ?? t('catalog.browser.empty.title')} message={emptyMessage} />
       ) : (
-        <div className="grid">
-          {items.map((video) => (
+        <>{shortsVisible && items.some((video) => video.isShort) ? <section className="shorts-group"><h2>{t('shorts.title')}</h2><div className="shorts-grid">{items.filter((video) => video.isShort).map((video) => <ShortsCard key={video.id} video={video} />)}</div></section> : null}
+        {items.some((video) => !video.isShort || !shortsVisible) ? <div className="grid">
+          {items.filter((video) => !shortsVisible || !video.isShort).map((video) => (
             <VideoCard key={video.id} video={video} showChannel={showChannel} />
           ))}
-        </div>
+        </div> : null}</>
       )}
 
       {/* Previous / Next page */}

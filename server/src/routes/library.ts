@@ -213,7 +213,7 @@ export function registerLibraryRoutes(app: FastifyInstance): void {
     }));
 
     // What comes next in this channel, used for autoplay and the "up next" list.
-    const upNext = queryVideos(viewer, { channelId: row.channel_id, sort: 'date_desc', limit: 25 }).items.filter(
+    const upNext = queryVideos(viewer, { channelId: row.channel_id, shorts: false, sort: 'date_desc', limit: 25 }).items.filter(
       (v) => v.id !== video.id,
     );
 

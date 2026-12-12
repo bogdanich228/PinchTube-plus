@@ -17,7 +17,7 @@ import { urls } from '../../shared/api/types';
 import { formatDuration, formatRelative } from '../../shared/utils/format';
 import { useI18n } from '../../shared/i18n';
 import { useVisibleSections } from '../auth/useVisibleSections';
-import { IconCheck, IconDownload, IconFilm } from '../../shared/ui/Icons';
+import { IconCheck, IconDownload, IconFilm, IconMore } from '../../shared/ui/Icons';
 import { useQueue } from '../queue/queue-context';
 import { useApp } from '../auth/app-context';
 import { useIsSaved } from '../downloads/offline';
@@ -194,6 +194,17 @@ export function VideoCard({ video, showChannel = true, showAvatar = true, thumbW
       </div>
     </Link>
   );
+}
+
+/** A compact portrait card for classified Shorts, reusing thumbnail badges and routing. */
+export function ShortsCard({ video }: Pick<Props, 'video'>) {
+  const { shorts } = useVisibleSections();
+  const { t } = useI18n();
+  const target = shorts ? `/shorts?video=${encodeURIComponent(video.id)}` : `/watch/${video.id}`;
+  return <article className="shorts-card" title={video.title}>
+    <Link to={target} className="shorts-card-link"><div className="shorts-thumb"><Thumb video={video} width={320} /></div><h3>{video.title}</h3></Link>
+    <details className="shorts-card-menu"><summary aria-label={t('common.more')} title={t('common.more')}><IconMore /></summary><Link to={`/watch/${video.id}?regular=1`}>{t('shorts.openRegular')}</Link></details>
+  </article>;
 }
 
 /** A compact row version of the card, for "Up next". */

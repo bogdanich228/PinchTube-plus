@@ -249,7 +249,7 @@ export interface AppSettings {
     autoDeleteWatchedDownloads: boolean;
     autoDeleteSince: number;
   };
-  shorts: { autoClassifyVertical: boolean };
+  shorts: { autoClassifyVertical: boolean; autoClassifyDuration: boolean; maxDurationSeconds: number };
 }
 
 /** A partial settings document accepted by PUT /api/settings. */
