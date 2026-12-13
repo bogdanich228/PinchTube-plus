@@ -206,8 +206,9 @@ export async function ensureSegment(source: TranscodeSource, rendition: Renditio
           await stopJob(current, 'seek');
           current = undefined;
         }
+      } else {
+        current = undefined;
       }
-      } else current = undefined;
       return current ?? (await startJob(source, rendition, index, segmentSeconds));
     }), signal);
     if (job) job.lastAccess = Date.now();
