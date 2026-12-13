@@ -18,6 +18,10 @@ const MAX_WARMERS = 2;
 const WARM_SEGMENTS = 3;
 
 const jobs = new Map<string, TranscodeJob>();
+// Requests waiting for a segment are the consumers that keep a running job
+// useful.  The job itself remains governed by the existing idle reaper once
+// the last consumer goes away.
+const segmentWaiters = new Map<string, number>();
 const warmers = new Map<string, ChildProcess>();
 const hwBlocklist = new Set<string>();
 let log: TranscodeLogger = { info: () => {}, warn: () => {}, debug: () => {} };
@@ -45,8 +49,62 @@ function oneAtATime<T>(task: () => Promise<T>): Promise<T> {
   return run;
 }
 
-function delay(milliseconds: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, milliseconds));
+function cancellationError(): Error {
+  const error = new Error('Segment request was cancelled');
+  error.name = 'AbortError';
+  return error;
+}
+
+function throwIfAborted(signal?: AbortSignal): void {
+  if (signal?.aborted) throw cancellationError();
+}
+
+function delay(milliseconds: number, signal?: AbortSignal): Promise<void> {
+  if (!signal) return new Promise((resolve) => setTimeout(resolve, milliseconds));
+  if (signal.aborted) return Promise.reject(cancellationError());
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(done, milliseconds);
+    const onAbort = () => finish(() => reject(cancellationError()));
+    function finish(callback: () => void): void {
+      clearTimeout(timer);
+      signal.removeEventListener('abort', onAbort);
+      callback();
+    }
+    function done(): void { finish(resolve); }
+    signal.addEventListener('abort', onAbort, { once: true });
+  });
+}
+
+async function withAbort<T>(promise: Promise<T>, signal?: AbortSignal): Promise<T> {
+  if (!signal) return promise;
+  throwIfAborted(signal);
+  return new Promise<T>((resolve, reject) => {
+    const onAbort = () => finish(() => reject(cancellationError()));
+    const finish = (callback: () => void) => {
+      signal.removeEventListener('abort', onAbort);
+      callback();
+    };
+    signal.addEventListener('abort', onAbort, { once: true });
+    promise.then((value) => finish(() => resolve(value)), (error: unknown) => finish(() => reject(error)));
+  });
+}
+
+function addSegmentWaiter(key: string): void {
+  segmentWaiters.set(key, (segmentWaiters.get(key) ?? 0) + 1);
+}
+
+function removeSegmentWaiter(key: string): void {
+  const remaining = (segmentWaiters.get(key) ?? 1) - 1;
+  if (remaining > 0) segmentWaiters.set(key, remaining);
+  else segmentWaiters.delete(key);
+}
+
+function hasOtherSegmentWaiters(key: string): boolean {
+  return (segmentWaiters.get(key) ?? 0) > 1;
+}
+
+function hasSegmentWaiters(key: string): boolean {
+  return (segmentWaiters.get(key) ?? 0) > 0;
 }
 
 async function stopJob(job: TranscodeJob, reason: string): Promise<void> {
@@ -69,7 +127,9 @@ async function enforceJobLimit(): Promise<void> {
   const limit = getSettings().transcode.maxConcurrentJobs;
   while (jobs.size >= limit) {
     let oldest: TranscodeJob | null = null;
-    for (const job of jobs.values()) if (!oldest || job.lastAccess < oldest.lastAccess) oldest = job;
+    for (const job of jobs.values()) {
+      if (!hasSegmentWaiters(job.key) && (!oldest || job.lastAccess < oldest.lastAccess)) oldest = job;
+    }
     if (!oldest) return;
     await stopJob(oldest, 'concurrency limit');
   }
@@ -121,7 +181,8 @@ async function startJob(source: TranscodeSource, rendition: Rendition, startSegm
   return job;
 }
 
-export async function ensureSegment(source: TranscodeSource, rendition: Rendition, index: number): Promise<string> {
+export async function ensureSegment(source: TranscodeSource, rendition: Rendition, index: number, signal?: AbortSignal): Promise<string> {
+  throwIfAborted(signal);
   const segmentSeconds = getSettings().transcode.segmentSeconds;
   const key = `${source.id}/${rendition.id}`;
   const dir = renditionDir(source.id, rendition.id);
@@ -132,38 +193,46 @@ export async function ensureSegment(source: TranscodeSource, rendition: Renditio
     if (live) live.lastAccess = Date.now();
     return file;
   }
-  const job = await oneAtATime(async () => {
-    if (segmentReady(dir, index)) return null;
-    let current = jobs.get(key);
-    if (current && !current.exited) {
-      const head = currentHead(dir, current.startSegment);
-      const reachable = index >= current.startSegment && index <= head + LOOKAHEAD_SEGMENTS + 1;
-      if (!reachable) {
-        await stopJob(current, 'seek');
-        current = undefined;
+  addSegmentWaiter(key);
+  try {
+    const job = await withAbort(oneAtATime(async () => {
+      throwIfAborted(signal);
+      if (segmentReady(dir, index)) return null;
+      let current = jobs.get(key);
+      if (current && !current.exited) {
+        const head = currentHead(dir, current.startSegment);
+        const reachable = index >= current.startSegment && index <= head + LOOKAHEAD_SEGMENTS + 1;
+        if (!reachable && !hasOtherSegmentWaiters(key)) {
+          await stopJob(current, 'seek');
+          current = undefined;
+        }
       }
-    } else current = undefined;
-    return current ?? (await startJob(source, rendition, index, segmentSeconds));
-  });
-  if (job) job.lastAccess = Date.now();
-  const deadline = Date.now() + SEGMENT_WAIT_MS;
-  while (Date.now() < deadline) {
-    if (segmentReady(dir, index)) {
-      void touchCacheDir(dir);
+      } else current = undefined;
+      return current ?? (await startJob(source, rendition, index, segmentSeconds));
+    }), signal);
+    if (job) job.lastAccess = Date.now();
+    const deadline = Date.now() + SEGMENT_WAIT_MS;
+    while (Date.now() < deadline) {
+      throwIfAborted(signal);
+      if (segmentReady(dir, index)) {
+        void touchCacheDir(dir);
+        const current = jobs.get(key);
+        if (current) current.lastAccess = Date.now();
+        return file;
+      }
       const live = jobs.get(key);
-      if (live) live.lastAccess = Date.now();
-      return file;
+      if (!live) {
+        await delay(400, signal);
+        if (segmentReady(dir, index)) return file;
+        throw new Error(`Transcode for segment ${index} of ${key} ended before producing it`);
+      }
+      live.lastAccess = Date.now();
+      await delay(POLL_MS, signal);
     }
-    const live = jobs.get(key);
-    if (!live) {
-      await delay(400);
-      if (segmentReady(dir, index)) return file;
-      throw new Error(`Transcode for segment ${index} of ${key} ended before producing it`);
-    }
-    live.lastAccess = Date.now();
-    await delay(POLL_MS);
+    throw new Error(`Timed out waiting for segment ${index} of ${key}`);
+  } finally {
+    removeSegmentWaiter(key);
   }
-  throw new Error(`Timed out waiting for segment ${index} of ${key}`);
 }
 
 function stopWarmers(): void {

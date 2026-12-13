@@ -128,16 +128,34 @@ export function registerStreamRoutes(app: FastifyInstance): void {
       height: row.height,
     };
 
+    const controller = new AbortController();
+    const abort = () => controller.abort();
+    // `aborted` covers a cancelled request before a response exists; `close`
+    // covers a client that disconnects while this handler is waiting for ffmpeg.
+    // Fastify owns the stream after reply.send(), so it remains responsible for
+    // closing the file stream during response teardown.
+    const abortOnResponseClose = () => {
+      if (!reply.raw.writableEnded) abort();
+    };
+    request.raw.once('aborted', abort);
+    reply.raw.once('close', abortOnResponseClose);
+    if (request.raw.aborted || reply.raw.destroyed) abort();
     try {
-      const file = await ensureSegment(source, rend, index);
+      const file = await ensureSegment(source, rend, index, controller.signal);
+      if (controller.signal.aborted) return reply;
       const stat = await fsp.stat(file);
+      if (controller.signal.aborted) return reply;
       reply.header('Content-Type', 'video/mp2t');
       reply.header('Content-Length', String(stat.size));
       reply.header('Cache-Control', 'private, max-age=86400');
       return reply.send(fs.createReadStream(file));
     } catch (err: unknown) {
+      if (controller.signal.aborted) return reply;
       request.log.warn(`segment ${index} of ${row.id}/${rend.id} failed: ${errorText(err)}`);
       return reply.code(503).send({ error: 'Could not produce that segment' });
+    } finally {
+      request.raw.removeListener('aborted', abort);
+      reply.raw.removeListener('close', abortOnResponseClose);
     }
   });
 
