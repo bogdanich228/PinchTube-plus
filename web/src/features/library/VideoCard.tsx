@@ -12,8 +12,10 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import type { VideoDto } from '../../shared/api/types';
+import type { VideoDiagnosticsDto, VideoDto } from '../../shared/api/types';
 import { urls } from '../../shared/api/types';
+import { api } from '../../shared/api/client';
+import { Dialog } from '../../shared/ui/Common';
 import { formatDuration, formatRelative } from '../../shared/utils/format';
 import { useI18n } from '../../shared/i18n';
 import { useVisibleSections } from '../auth/useVisibleSections';
@@ -21,6 +23,7 @@ import { IconCheck, IconDownload, IconFilm, IconMore } from '../../shared/ui/Ico
 import { useQueue } from '../queue/queue-context';
 import { useApp } from '../auth/app-context';
 import { useIsSaved } from '../downloads/offline';
+import { addPlayerDiagnostic, playbackDiagnostics } from '../../shared/diagnostics/playback';
 
 interface Props {
   video: VideoDto;
@@ -28,6 +31,38 @@ interface Props {
   showAvatar?: boolean;
   compact?: boolean;
   thumbWidth?: number;
+}
+
+const na = (value: string | number | null | undefined) => value === null || value === undefined ? 'N/A' : String(value);
+function browserInfo(): { browser: string; os: string } {
+  const ua = navigator.userAgent;
+  const browser = /Edg\/([\d.]+)/.exec(ua) ? `Edge ${RegExp.$1}` : /Firefox\/([\d.]+)/.exec(ua) ? `Firefox ${RegExp.$1}` : /Chrome\/([\d.]+)/.exec(ua) ? `Chrome ${RegExp.$1}` : /Version\/([\d.]+).*Safari/.exec(ua) ? `Safari ${RegExp.$1}` : 'N/A';
+  const os = /Windows NT ([\d.]+)/.exec(ua) ? `Windows ${RegExp.$1}` : /Android ([\d.]+)/.exec(ua) ? `Android ${RegExp.$1}` : /(?:iPhone|iPad).*OS ([\d_]+)/.exec(ua) ? `iOS ${RegExp.$1.replaceAll('_', '.')}` : /Mac OS X ([\d_]+)/.exec(ua) ? `macOS ${RegExp.$1.replaceAll('_', '.')}` : /Linux/.test(ua) ? 'Linux' : 'N/A';
+  return { browser, os };
+}
+function reportText(data: VideoDiagnosticsDto, videoId: string): string {
+  const m = data.media;
+  const audio = m.audioTracks.length ? m.audioTracks.map((track, index) => `  ${index + 1}: codec=${na(track.codec)}, profile=${na(track.profile)}, channels=${na(track.channels)}, sample rate=${na(track.sampleRate)} Hz`).join('\n') : '  N/A';
+  const client = browserInfo();
+  const session = playbackDiagnostics(videoId);
+  const diagnostic = (values: (string | number)[] | undefined) => values === undefined ? 'No data' : values.length === 0 ? 'No errors' : values.join(', ');
+  return ['PinchTube technical problem report', '', `Application version: ${na(data.applicationVersion)}`, `Build revision: ${na(data.buildRevision)}`, `FFmpeg: ${na(data.ffmpegVersion)}`, `FFprobe: ${na(data.ffprobeVersion)}`, `Browser: ${client.browser}`, `OS: ${client.os}`, '', `Container: ${na(m.container)}`, `Video codec: ${na(m.videoCodec)}`, `Video profile: ${na(m.videoProfile)}`, `Video level: ${na(m.videoLevel)}`, `Audio codec: ${na(m.audioCodec)}`, `Audio profile: ${na(m.audioProfile)}`, `Resolution: ${m.width && m.height ? `${m.width}x${m.height}` : 'N/A'}`, `FPS: ${na(m.fps)}`, `Bitrate: ${m.bitrate === null ? 'N/A' : `${m.bitrate} bit/s`}`, `Duration: ${m.duration === null ? 'N/A' : `${m.duration} s`}`, `Color depth: ${na(m.colorDepth)}`, `Pixel format: ${na(m.pixelFormat)}`, `Color space: ${na(m.colorSpace)}`, `HDR: ${na(m.hdr)}`, `Scan type: ${na(m.fieldOrder)}`, `Audio tracks: ${na(m.audioTrackCount)}`, audio, '', `Playback mode: ${na(session?.mode)}`, `Selected quality: ${na(session?.quality)}`, `Player errors: ${diagnostic(session?.playerErrors)}`, `HLS errors: ${diagnostic(session?.hlsErrors)}`, `Preview errors: ${diagnostic(session?.previewErrors)}`, `HTTP statuses: ${diagnostic(session?.httpStatuses)}`, `Network timings: ${session?.networkTimings?.length ? `${session.networkTimings.join(', ')} ms` : 'No data'}`].join('\n');
+}
+
+function DiagnosticsDialog({ video, onClose }: { video: VideoDto; onClose: () => void }) {
+  const { t } = useI18n();
+  const [data, setData] = useState<VideoDiagnosticsDto | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [copied, setCopied] = useState(false);
+  useEffect(() => { void api.get<VideoDiagnosticsDto>(`/api/videos/${encodeURIComponent(video.id)}/diagnostics`).then(setData).catch(() => setFailed(true)); }, [video.id]);
+  const text = data ? reportText(data, video.id) : '';
+  const copy = async () => { try { await navigator.clipboard.writeText(text); setCopied(true); } catch { const area = document.createElement('textarea'); area.value = text; document.body.appendChild(area); area.select(); if (document.execCommand('copy')) setCopied(true); area.remove(); } };
+  return <Dialog title={t('diagnostics.title')} onClose={onClose} width={680}><p className="panel-sub">{t('diagnostics.privacy')}</p>{failed ? <p className="notice error">{t('diagnostics.loadFailed')}</p> : data ? <><textarea className="diagnostics-report" readOnly value={text} aria-label={t('diagnostics.title')} /><div className="dialog-actions"><button className="btn" type="button" onClick={() => void copy()}>{copied ? t('diagnostics.copied') : t('diagnostics.copy')}</button><a className="btn primary" href="https://github.com/bogdanich228/PinchTube-/issues" target="_blank" rel="noreferrer">{t('diagnostics.github')}</a></div></> : <p>{t('common.loading')}</p>}</Dialog>;
+}
+
+function VideoMenu({ video, openRegular = false }: { video: VideoDto; openRegular?: boolean }) {
+  const { t } = useI18n(); const [open, setOpen] = useState(false); const [reporting, setReporting] = useState(false);
+  return <>{reporting ? <DiagnosticsDialog video={video} onClose={() => setReporting(false)} /> : null}<details className="video-card-menu" open={open} onToggle={(event) => setOpen((event.currentTarget as HTMLDetailsElement).open)}><summary aria-label={t('common.more')} title={t('common.more')}><IconMore /></summary><div className="video-card-menu-items">{openRegular ? <Link to={`/watch/${video.id}?regular=1`}>{t('shorts.openRegular')}</Link> : null}<button type="button" onClick={() => { setOpen(false); setReporting(true); }}>{t('diagnostics.reportError')}</button></div></details></>;
 }
 
 /** A video's thumbnail, faded if watched (when that setting is on), with its badges. */
@@ -224,7 +259,7 @@ export function Thumb({ video, width = 480 }: { video: VideoDto; width?: number 
               event.currentTarget.currentTime = previewStart.current;
             }
           }}
-          onError={stopPreview}
+          onError={() => { addPlayerDiagnostic(video.id, 'previewErrors', 'media-error'); stopPreview(); }}
         />
       ) : null}
 
@@ -267,8 +302,8 @@ export function VideoCard({ video, showChannel = true, showAvatar = true, thumbW
   const displayChannel = showChannel && channels;
 
   return (
+    <article className={queueMode ? 'card queueing' : 'card'}>
     <Link
-      className={queueMode ? 'card queueing' : 'card'}
       to={video.isShort && shorts ? `/shorts?video=${encodeURIComponent(video.id)}` : `/watch/${video.id}`}
       title={video.title}
       onClick={(event) => {
@@ -306,17 +341,18 @@ export function VideoCard({ video, showChannel = true, showAvatar = true, thumbW
         </div>
       </div>
     </Link>
+    <VideoMenu video={video} />
+    </article>
   );
 }
 
 /** A compact portrait card for classified Shorts, reusing thumbnail badges and routing. */
 export function ShortsCard({ video }: Pick<Props, 'video'>) {
   const { shorts } = useVisibleSections();
-  const { t } = useI18n();
   const target = shorts ? `/shorts?video=${encodeURIComponent(video.id)}` : `/watch/${video.id}`;
   return <article className="shorts-card" title={video.title}>
     <Link to={target} className="shorts-card-link"><div className="shorts-thumb"><Thumb video={video} width={320} /></div><h3>{video.title}</h3></Link>
-    <details className="shorts-card-menu"><summary aria-label={t('common.more')} title={t('common.more')}><IconMore /></summary><Link to={`/watch/${video.id}?regular=1`}>{t('shorts.openRegular')}</Link></details>
+    <VideoMenu video={video} openRegular />
   </article>;
 }
 
@@ -328,8 +364,8 @@ export function VideoListItem({ video, showChannel = true }: Props) {
   const { channels, shorts } = useVisibleSections();
 
   return (
+    <article className={queueMode ? 'upnext-item queueing' : 'upnext-item'}>
     <Link
-      className={queueMode ? 'upnext-item queueing' : 'upnext-item'}
       to={video.isShort && shorts ? `/shorts?video=${encodeURIComponent(video.id)}` : `/watch/${video.id}`}
       title={video.title}
       onClick={(event) => {
@@ -347,5 +383,7 @@ export function VideoListItem({ video, showChannel = true }: Props) {
         </div>
       </div>
     </Link>
+    <VideoMenu video={video} />
+    </article>
   );
 }

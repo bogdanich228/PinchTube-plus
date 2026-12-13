@@ -17,6 +17,11 @@
  */
 
 import type { FastifyInstance } from 'fastify';
+import { execFile } from 'node:child_process';
+import { config } from '../config.js';
+import { APP_VERSION, BUILD_REVISION } from '../version.js';
+import { hardwareCapabilities } from '../media/hwaccel.js';
+import { probeTechnical, type TechnicalProbe } from '../library/ffprobe.js';
 import { settingsFor } from '../modules/settings/settings.service.js';
 import {
   canSeeChannel,
@@ -48,6 +53,35 @@ interface ChannelListQuery { order?: unknown; }
 interface ProgressBody { position?: unknown; duration?: unknown; }
 interface WatchedBody { watched?: unknown; }
 interface WatchedTimesBody { ids?: unknown; }
+
+let ffprobeVersion: string | null | undefined;
+const technicalProbeCache = new Map<string, { value: TechnicalProbe | null; expires: number }>();
+const technicalProbePending = new Map<string, Promise<TechnicalProbe | null>>();
+async function technicalProbeFor(videoId: string, path: string): Promise<TechnicalProbe | null> {
+  const cached = technicalProbeCache.get(videoId);
+  if (cached && cached.expires > Date.now()) return cached.value;
+  const pending = technicalProbePending.get(videoId);
+  if (pending) return pending;
+  const request = probeTechnical(path).then((value) => {
+    if (technicalProbeCache.size >= 50) {
+      const oldest = technicalProbeCache.keys().next().value;
+      if (oldest) technicalProbeCache.delete(oldest);
+    }
+    technicalProbeCache.set(videoId, { value, expires: Date.now() + 5 * 60_000 });
+    return value;
+  }).finally(() => technicalProbePending.delete(videoId));
+  technicalProbePending.set(videoId, request);
+  return request;
+}
+async function detectedFfprobeVersion(): Promise<string | null> {
+  if (ffprobeVersion !== undefined) return ffprobeVersion;
+  ffprobeVersion = await new Promise((resolve) => execFile(config.ffprobe, ['-version'], { timeout: 5_000 }, (error, stdout) => {
+    if (error) return resolve(null);
+    const line = String(stdout).split('\n')[0] ?? '';
+    resolve(line.replace(/^ffprobe\s+version\s+/i, '').trim() || null);
+  }));
+  return ffprobeVersion;
+}
 
 /** A sort from the address bar if it is a known one, else the user's default. */
 function parseSort(raw: unknown, fallback: SortKey): SortKey {
@@ -194,6 +228,41 @@ export function registerLibraryRoutes(app: FastifyInstance): void {
     });
 
     return { ...result, page, pageSize: limit };
+  });
+
+  // A deliberately small, anonymous diagnostics payload. Never expose the
+  // source path, title, identifiers, logs, URLs or arbitrary media tags.
+  app.get<{ Params: IdParams }>('/api/videos/:id/diagnostics', async (request, reply) => {
+    const row = getVideo(request.user!, String(request.params.id));
+    if (!row) return reply.code(404).send({ error: 'Video not found' });
+    const caps = hardwareCapabilities();
+    const technical = await technicalProbeFor(row.id, row.path);
+    return {
+      applicationVersion: APP_VERSION,
+      buildRevision: BUILD_REVISION,
+      ffmpegVersion: caps.ffmpegVersion,
+      ffprobeVersion: await detectedFfprobeVersion(),
+      media: {
+        container: row.container,
+        videoCodec: row.vcodec,
+        videoProfile: technical?.videoProfile ?? null,
+        videoLevel: technical?.videoLevel ?? null,
+        audioCodec: row.acodec,
+        audioProfile: technical?.audioTracks[0]?.profile ?? null,
+        width: row.width,
+        height: row.height,
+        fps: row.fps,
+        bitrate: row.bitrate,
+        duration: row.duration,
+        colorDepth: technical?.colorDepth ?? null,
+        pixelFormat: technical?.pixelFormat ?? null,
+        colorSpace: technical?.colorSpace ?? null,
+        hdr: technical?.hdr ?? null,
+        fieldOrder: technical?.fieldOrder ?? null,
+        audioTrackCount: technical?.audioTracks.length ?? null,
+        audioTracks: technical?.audioTracks ?? [],
+      },
+    };
   });
 
   // Everything the watch page needs for one video.

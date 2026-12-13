@@ -63,6 +63,7 @@ import { MIN_BRIGHTNESS, usePlayerGestures } from './hooks/usePlayerGestures';
 import { usePlaybackProgress } from './hooks/usePlaybackProgress';
 import type { PlayerHandle, PlayerMenuTab, PlayerProps } from './player.types';
 import { chapterAt, clamp01, NARROW_QUERY, preferredQuality } from './player-selectors';
+import { addPlayerDiagnostic, setPlaybackDiagnostics } from '../../shared/diagnostics/playback';
 
 // ---- settings and types -----------------------------------------------------
 
@@ -168,6 +169,10 @@ export const Player = forwardRef<PlayerHandle, PlayerProps>(function Player(
   /** Playing a whole file (from the server or the browser cache) rather than HLS. */
   const isDirect = isOriginal || isDevice;
   const isAudio = quality === 'audio';
+
+  useEffect(() => {
+    setPlaybackDiagnostics(video.id, isDevice ? 'browser-cache' : isOriginal ? 'original' : isAudio ? 'audio-only' : 'HLS', quality);
+  }, [video.id, isDevice, isOriginal, isAudio, quality]);
 
   // Follows the screen width, which a phone turned sideways can cross.
   useEffect(() => {
@@ -318,6 +323,7 @@ export const Player = forwardRef<PlayerHandle, PlayerProps>(function Player(
       rememberedMuted = element.muted;
     };
     const onError = () => {
+      addPlayerDiagnostic(video.id, 'playerErrors', String(element.error?.code ?? 'media-error'));
       // A codec the browser cannot decode: drop to the transcoded ladder.
       if (isDirect) {
         resumeRef.current = element.currentTime || resumeRef.current;

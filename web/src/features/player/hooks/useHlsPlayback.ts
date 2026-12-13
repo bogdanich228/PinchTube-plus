@@ -4,6 +4,7 @@ import type { VideoDto, WatchPayload } from '../../../shared/api/types';
 import { urls } from '../../../shared/api/types';
 import { shortSide } from '../../../shared/utils/format';
 import { useI18n } from '../../../shared/i18n';
+import { addPlayerDiagnostic, addNetworkDiagnostic } from '../../../shared/diagnostics/playback';
 
 // The server waits up to 90 seconds for ffmpeg to produce an on-demand
 // segment. Keep the client request alive a little longer, so a slow software
@@ -176,6 +177,10 @@ export function useHlsPlayback({
         const level = hls.levels[data.level];
         setAutoLevelLabel(level && levelSize(level) ? `${levelSize(level)}p` : '');
       });
+      hls.on(Hls.Events.FRAG_LOADED, (_event, data) => {
+        const stats = data.stats;
+        if (stats && Number.isFinite(stats.trequest) && Number.isFinite(stats.tload)) addNetworkDiagnostic(video.id, undefined, stats.tload - stats.trequest);
+      });
 
       const onPlaying = () => {
         // A successful resume is the boundary for a new sequence of failures.
@@ -196,6 +201,9 @@ export function useHlsPlayback({
       element.addEventListener('play', onPlay);
 
       hls.on(Hls.Events.ERROR, (_event, data) => {
+        addPlayerDiagnostic(video.id, 'hlsErrors', data.type);
+        const status = (data.response as { code?: unknown } | undefined)?.code;
+        if (typeof status === 'number') addNetworkDiagnostic(video.id, status);
         if (!data.fatal) return;
         if (data.type === Hls.ErrorTypes.NETWORK_ERROR) {
           if (networkRecoveryAttempts >= MAX_NETWORK_RECOVERY_ATTEMPTS) {

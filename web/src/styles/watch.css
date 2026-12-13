@@ -183,10 +183,12 @@
 }
 
 .upnext-item {
+  position: relative;
   display: flex;
   gap: 10px;
   margin-bottom: 10px;
 }
+.upnext-item > a { display: flex; flex: 1; gap: 10px; min-width: 0; }
 
 .upnext-item .thumb {
   width: 150px;

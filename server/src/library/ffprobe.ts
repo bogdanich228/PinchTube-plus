@@ -44,6 +44,41 @@ interface ProbeStream {
 }
 interface ProbeData { streams?: ProbeStream[]; format?: { duration?: string; format_name?: string; bit_rate?: string }; chapters?: unknown[]; }
 
+export interface TechnicalProbe {
+  videoProfile: string | null; videoLevel: number | null; pixelFormat: string | null; colorDepth: number | null;
+  colorSpace: string | null; hdr: string | null; fieldOrder: string | null;
+  audioTracks: { codec: string | null; profile: string | null; channels: number | null; sampleRate: number | null }[];
+}
+
+interface TechnicalStream extends ProbeStream {
+  profile?: string; level?: number; pix_fmt?: string; bits_per_raw_sample?: string; bits_per_sample?: number;
+  color_space?: string; color_transfer?: string; color_primaries?: string; field_order?: string; channels?: number; sample_rate?: string;
+}
+
+/** Reads only allowlisted stream properties used by the user-initiated report. */
+export async function probeTechnical(file: string): Promise<TechnicalProbe | null> {
+  let stdout: string;
+  try { stdout = await run(['-v', 'quiet', '-print_format', 'json', '-show_streams', file], 15_000); } catch { return null; }
+  let streams: TechnicalStream[];
+  try { streams = (JSON.parse(stdout) as { streams?: TechnicalStream[] }).streams ?? []; } catch { return null; }
+  const video = streams.find((stream) => stream.codec_type === 'video' && stream.disposition?.attached_pic !== 1);
+  const audioTracks = streams.filter((stream) => stream.codec_type === 'audio').map((stream) => ({
+    codec: stream.codec_name ?? null,
+    profile: stream.profile ?? null,
+    channels: Number.isFinite(stream.channels) ? stream.channels ?? null : null,
+    sampleRate: Number(stream.sample_rate) || null,
+  }));
+  const transfer = video?.color_transfer ?? null;
+  return {
+    videoProfile: video?.profile ?? null, videoLevel: Number.isFinite(video?.level) ? video?.level ?? null : null,
+    pixelFormat: video?.pix_fmt ?? null, colorDepth: Number(video?.bits_per_raw_sample) || video?.bits_per_sample || null,
+    colorSpace: video?.color_space ?? null,
+    hdr: transfer && /smpte2084|arib-std-b67/i.test(transfer) ? transfer : null,
+    fieldOrder: video?.field_order ?? null,
+    audioTracks,
+  };
+}
+
 /** Runs ffprobe and resolves with its output, giving up after 30 seconds. */
 function run(args: string[], timeoutMs = 30_000): Promise<string> {
   return new Promise((resolve, reject) => {

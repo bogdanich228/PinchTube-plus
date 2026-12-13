@@ -13,3 +13,5 @@
  * from source reports "dev".
  */
 export const APP_VERSION = process.env.PINCHTUBE_VERSION?.trim() || 'dev';
+/** Build systems may provide a revision without making it part of user data. */
+export const BUILD_REVISION = process.env.PINCHTUBE_BUILD?.trim() || process.env.GIT_COMMIT?.trim() || process.env.GITHUB_SHA?.trim() || null;

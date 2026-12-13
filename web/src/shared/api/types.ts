@@ -79,6 +79,15 @@ export interface VideoDto {
   isShort: boolean;
 }
 
+/** Strictly allowlisted anonymous data returned only when a report is opened. */
+export interface VideoDiagnosticsDto {
+  applicationVersion: string | null;
+  buildRevision: string | null;
+  ffmpegVersion: string | null;
+  ffprobeVersion: string | null;
+  media: { container: string | null; videoCodec: string | null; videoProfile: string | null; videoLevel: number | null; audioCodec: string | null; audioProfile: string | null; width: number | null; height: number | null; fps: number | null; bitrate: number | null; duration: number | null; colorDepth: number | null; pixelFormat: string | null; colorSpace: string | null; hdr: string | null; fieldOrder: string | null; audioTrackCount: number | null; audioTracks: { codec: string | null; profile: string | null; channels: number | null; sampleRate: number | null }[] };
+}
+
 export interface ActorDto {
   id: string;
   name: string;
