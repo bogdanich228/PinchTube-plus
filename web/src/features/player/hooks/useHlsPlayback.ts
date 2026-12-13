@@ -5,6 +5,13 @@ import { urls } from '../../../shared/api/types';
 import { shortSide } from '../../../shared/utils/format';
 import { useI18n } from '../../../shared/i18n';
 
+// The server waits up to 90 seconds for ffmpeg to produce an on-demand
+// segment. Keep the client request alive a little longer, so a slow software
+// transcode is not mistaken for a broken connection at the same instant.
+const SEGMENT_LOADING_TIMEOUT_MS = 100_000;
+const MAX_NETWORK_RECOVERY_ATTEMPTS = 3;
+const NETWORK_RECOVERY_DELAYS_MS = [1_000, 2_000, 4_000] as const;
+
 interface UseHlsPlaybackOptions {
   video: VideoDto;
   playback: WatchPayload['playback'];
@@ -116,17 +123,44 @@ export function useHlsPlayback({
       element.src = urls.hlsAudio(video.id);
       element.load();
     } else if (useHlsJs) {
+      let disposed = false;
+      let retryTimer: ReturnType<typeof setTimeout> | null = null;
+      let networkRecoveryAttempts = 0;
+      let waitingForUserRetry = false;
+
+      const cancelScheduledRetry = () => {
+        if (retryTimer !== null) {
+          clearTimeout(retryTimer);
+          retryTimer = null;
+        }
+      };
+
+      const failPlayback = () => {
+        cancelScheduledRetry();
+        waitingForUserRetry = true;
+        setWaiting(false);
+        setError(tRef.current('player.hlsPlaybackFailed'));
+        // Leave the normal play control in its retry state instead of keeping
+        // the UI in a stalled "playing" state after recovery is exhausted.
+        element.pause();
+      };
+
       const hls = new Hls({
         enableWorker: true,
         lowLatencyMode: false,
         backBufferLength: 60,
         maxBufferLength: 30,
         maxMaxBufferLength: 180,
-        // Segments are produced on demand, so the first one can take a moment.
-        fragLoadingTimeOut: 60_000,
-        fragLoadingMaxRetry: 6,
-        fragLoadingRetryDelay: 1000,
-        manifestLoadingTimeOut: 20_000,
+        // hls.js 1.7 uses load policies. Retries are handled below so each
+        // server-side segment wait consumes one bounded recovery attempt.
+        fragLoadPolicy: {
+          default: {
+            maxTimeToFirstByteMs: SEGMENT_LOADING_TIMEOUT_MS,
+            maxLoadTimeMs: SEGMENT_LOADING_TIMEOUT_MS,
+            timeoutRetry: null,
+            errorRetry: null,
+          },
+        },
       });
       hlsRef.current = hls;
       hls.attachMedia(element);
@@ -143,16 +177,63 @@ export function useHlsPlayback({
         setAutoLevelLabel(level && levelSize(level) ? `${levelSize(level)}p` : '');
       });
 
+      const onPlaying = () => {
+        // A successful resume is the boundary for a new sequence of failures.
+        networkRecoveryAttempts = 0;
+        waitingForUserRetry = false;
+        cancelScheduledRetry();
+      };
+      element.addEventListener('playing', onPlaying);
+
+      const onPlay = () => {
+        if (!waitingForUserRetry || disposed) return;
+        waitingForUserRetry = false;
+        networkRecoveryAttempts = 0;
+        setError(null);
+        setWaiting(true);
+        hls.startLoad();
+      };
+      element.addEventListener('play', onPlay);
+
       hls.on(Hls.Events.ERROR, (_event, data) => {
         if (!data.fatal) return;
         if (data.type === Hls.ErrorTypes.NETWORK_ERROR) {
-          hls.startLoad();
+          if (networkRecoveryAttempts >= MAX_NETWORK_RECOVERY_ATTEMPTS) {
+            failPlayback();
+            return;
+          }
+          const delay = NETWORK_RECOVERY_DELAYS_MS[networkRecoveryAttempts];
+          networkRecoveryAttempts += 1;
+          cancelScheduledRetry();
+          setWaiting(true);
+          retryTimer = setTimeout(() => {
+            retryTimer = null;
+            if (!disposed && hlsRef.current === hls) hls.startLoad();
+          }, delay);
         } else if (data.type === Hls.ErrorTypes.MEDIA_ERROR) {
           hls.recoverMediaError();
         } else {
-          setError(tRef.current('player.hlsPlaybackFailed'));
+          failPlayback();
         }
       });
+
+      // These are deliberately local to the HLS branch so native and Direct
+      // Play paths keep their existing browser-managed recovery behaviour.
+      return () => {
+        disposed = true;
+        cancelScheduledRetry();
+        element.removeEventListener('loadedmetadata', applyResume);
+        element.removeEventListener('playing', onPlaying);
+        element.removeEventListener('play', onPlay);
+        hls.destroy();
+        if (hlsRef.current === hls) hlsRef.current = null;
+        element.removeAttribute('src');
+        try {
+          element.load();
+        } catch {
+          /* teardown race */
+        }
+      };
     } else {
       element.src = quality === 'auto' ? urls.hlsMaster(video.id) : urls.hlsVariant(video.id, quality);
       element.load();
