@@ -13,25 +13,25 @@ export function useWatchVideoData(id: string, setExpanded: (expanded: boolean) =
   const [watched, setWatched] = useState(false);
 
   useEffect(() => {
-    let cancelled = false;
+    const controller = new AbortController();
     setData(null);
     setError(null);
     setExpanded(false);
     window.scrollTo({ top: 0 });
 
     api
-      .get<WatchPayload>(`/api/videos/${id}`)
+      .get<WatchPayload>(`/api/videos/${id}`, { signal: controller.signal })
       .then((payload) => {
-        if (cancelled) return;
+        if (controller.signal.aborted) return;
         setData(payload);
         setWatched(payload.video.progress.watched);
       })
       .catch((err) => {
-        if (!cancelled) setError(err?.message ?? tRef.current('watch.loadFailed'));
+        if (!controller.signal.aborted) setError(err?.message ?? tRef.current('watch.loadFailed'));
       });
 
     return () => {
-      cancelled = true;
+      controller.abort();
     };
   }, [id, shortsRevision]);
 
