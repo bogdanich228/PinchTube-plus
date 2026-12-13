@@ -10,7 +10,7 @@
  * the queue instead of opening it.
  */
 
-import { useCallback, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { VideoDto } from '../../shared/api/types';
 import { urls } from '../../shared/api/types';
@@ -34,6 +34,9 @@ interface Props {
 export function Thumb({ video, width = 480 }: { video: VideoDto; width?: number }) {
   const { t } = useI18n();
   const [failed, setFailed] = useState(false);
+  const [visible, setVisible] = useState(false);
+  const [generatedThumb, setGeneratedThumb] = useState<string | null>(null);
+  const thumbRef = useRef<HTMLDivElement>(null);
   const [previewing, setPreviewing] = useState(false);
   const [previewReady, setPreviewReady] = useState(false);
   const previewRef = useRef<HTMLVideoElement>(null);
@@ -48,6 +51,46 @@ export function Thumb({ video, width = 480 }: { video: VideoDto; width?: number 
     video.duration && video.progress.position > 0
       ? Math.min(100, (video.progress.position / video.duration) * 100)
       : 0;
+
+  // Missing posters are generated only for cards near the viewport. This keeps
+  // browsing a large library from enqueuing its entire backlog at once.
+  useEffect(() => {
+    const element = thumbRef.current;
+    if (!element || video.hasThumb) return;
+    const observer = new IntersectionObserver(([entry]) => setVisible(entry.isIntersecting), { rootMargin: '200px' });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [video.hasThumb, video.id]);
+
+  useEffect(() => {
+    setFailed(false);
+    setGeneratedThumb(null);
+  }, [video.id]);
+
+  useEffect(() => {
+    if (video.hasThumb || !visible) return;
+    let cancelled = false;
+    let timer: number | null = null;
+    const poll = async () => {
+      try {
+        const response = await fetch(urls.videoThumb(video.id, width), { cache: 'no-store' });
+        if (cancelled) return;
+        if (response.status === 200) {
+          setGeneratedThumb(`${urls.videoThumb(video.id, width)}&generated=${Date.now()}`);
+          return;
+        }
+        // 424 marks a generation failure for this file version; do not retry forever.
+        if (response.status !== 424) timer = window.setTimeout(() => void poll(), 4_000);
+      } catch {
+        if (!cancelled) timer = window.setTimeout(() => void poll(), 8_000);
+      }
+    };
+    void poll();
+    return () => {
+      cancelled = true;
+      if (timer !== null) window.clearTimeout(timer);
+    };
+  }, [video.hasThumb, video.id, visible, width]);
 
   const clearPreviewTimer = useCallback(() => {
     if (previewTimer.current !== null) {
@@ -142,15 +185,16 @@ export function Thumb({ video, width = 480 }: { video: VideoDto; width?: number 
 
   return (
     <div
+      ref={thumbRef}
       className={`${dimmed ? 'thumb watched-dim' : 'thumb'}${previewing ? ' previewing' : ''}${previewReady ? ' preview-ready' : ''}`}
       onPointerEnter={(event) => {
         if (event.pointerType === 'mouse') startPreview();
       }}
       onPointerLeave={stopPreview}
     >
-      {video.hasThumb && !failed ? (
+      {(video.hasThumb || generatedThumb) && !failed ? (
         <img
-          src={urls.videoThumb(video.id, width)}
+          src={generatedThumb ?? urls.videoThumb(video.id, width)}
           alt=""
           loading="lazy"
           decoding="async"

@@ -13,8 +13,36 @@ import path from 'node:path';
 import { execFile } from 'node:child_process';
 import { config, paths } from '../config.js';
 
-/** One ffmpeg run per video, ever — the frame is cached alongside the thumbnails. */
-const inflight = new Map<string, Promise<string | null>>();
+/** One queued or running ffmpeg run per video version. */
+const inflight = new Set<string>();
+const failed = new Set<string>();
+const queue: (() => void)[] = [];
+const MAX_CONCURRENT_POSTERS = 2;
+let active = 0;
+
+export type PosterState =
+  | { state: 'ready'; source: string }
+  | { state: 'pending' }
+  | { state: 'failed' };
+
+function runNext(): void {
+  while (active < MAX_CONCURRENT_POSTERS && queue.length > 0) {
+    const task = queue.shift();
+    if (!task) return;
+    active += 1;
+    task();
+  }
+}
+
+function enqueue(task: () => Promise<void>): void {
+  queue.push(() => {
+    void task().finally(() => {
+      active -= 1;
+      runNext();
+    });
+  });
+  runNext();
+}
 
 /** Runs ffmpeg, giving up after 45 seconds. */
 function run(args: string[]): Promise<void> {
@@ -28,28 +56,31 @@ function run(args: string[]): Promise<void> {
  * input means ffmpeg jumps straight to the keyframe instead of decoding from the
  * start, so this costs a few hundred milliseconds even on a long video.
  */
-export async function posterForVideo(
+export async function posterStateForVideo(
   videoId: string,
   videoPath: string,
   duration: number | null,
   mtime: number | null,
-): Promise<string | null> {
+): Promise<PosterState> {
   // The file's modification time is in the name, so a replaced video gets a new frame.
   const target = path.join(paths.imageCache, `frame-${videoId}-${mtime ?? 0}.jpg`);
 
   // Already made?
   try {
     await fsp.access(target, fs.constants.R_OK);
-    return target;
+    return { state: 'ready', source: target };
   } catch {
     /* needs generating */
   }
 
-  // Being made right now for another request? Share that result.
-  const pending = inflight.get(target);
-  if (pending) return pending;
+  // A bad or unsupported file must not make every image poll schedule ffmpeg again.
+  if (failed.has(target)) return { state: 'failed' };
 
-  const task = (async () => {
+  // Being made (or waiting for a queue slot) for another request? Do not add it twice.
+  if (inflight.has(target)) return { state: 'pending' };
+
+  inflight.add(target);
+  enqueue(async () => {
     // A quarter of the way in avoids intros and black opening frames.
     const seek =
       duration && duration > 40 ? Math.min(duration * 0.25, 300) : Math.max(1, (duration ?? 12) / 3);
@@ -69,15 +100,14 @@ export async function posterForVideo(
         '-y', tmp,
       ]);
       await fsp.rename(tmp, target);
-      return target;
     } catch {
       await fsp.rm(tmp, { force: true }).catch(() => {});
-      return null;
+      failed.add(target);
     } finally {
       inflight.delete(target);
     }
-  })();
+  });
 
-  inflight.set(target, task);
-  return task;
+  // Deliberately do not await the job: image requests only schedule it.
+  return { state: 'pending' };
 }

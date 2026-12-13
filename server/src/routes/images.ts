@@ -17,7 +17,7 @@ import { canSeeChannelArt, canSeeVideo, getThumbnailSource } from '../modules/vi
 import { channelArtwork } from '../modules/catalog/catalog.service.js';
 import { personImagePath } from '../modules/people/people.service.js';
 import { contentTypeFor, normaliseWidth, resizedImage } from '../media/images.js';
-import { posterForVideo } from '../media/poster.js';
+import { posterStateForVideo } from '../media/poster.js';
 
 interface IdParams { id: string; }
 interface ChannelArtworkParams extends IdParams { kind: string; }
@@ -75,7 +75,8 @@ export function registerImageRoutes(app: FastifyInstance): void {
     return sendImage(request, reply, source, null, 300);
   });
 
-  // A video's thumbnail: its own image file, else a frame from the video, else the channel poster.
+  // A video's thumbnail: its own image file, else queue a frame without making
+  // the HTTP request wait for ffmpeg. The client keeps its placeholder while it polls 202.
   app.get<{ Params: IdParams; Querystring: WidthQuery }>('/api/images/video/:id/thumb', async (request, reply) => {
     const { id } = request.params;
     const row = getThumbnailSource(id);
@@ -85,7 +86,16 @@ export function registerImageRoutes(app: FastifyInstance): void {
 
     let source = row.thumb;
     if (!source) {
-      source = await posterForVideo(id, row.path, row.duration, row.mtime);
+      const poster = await posterStateForVideo(id, row.path, row.duration, row.mtime);
+      if (poster.state === 'ready') source = poster.source;
+      if (poster.state === 'pending') {
+        reply.header('Cache-Control', 'private, no-store');
+        return reply.code(202).send({ status: 'generating' });
+      }
+      if (poster.state === 'failed') {
+        source = channelArtwork(row.channel_id, 'poster');
+        return sendImage(request, reply.code(424), source, request.query?.w);
+      }
     }
     // Last resort is the channel poster, so cards never render as empty boxes.
     if (!source) source = channelArtwork(row.channel_id, 'poster');
