@@ -10,7 +10,7 @@
  * the queue instead of opening it.
  */
 
-import { useRef, useState } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { VideoDto } from '../../shared/api/types';
 import { urls } from '../../shared/api/types';
@@ -37,6 +37,9 @@ export function Thumb({ video, width = 480 }: { video: VideoDto; width?: number 
   const [previewing, setPreviewing] = useState(false);
   const [previewReady, setPreviewReady] = useState(false);
   const previewRef = useRef<HTMLVideoElement>(null);
+  const previewTimer = useRef<number | null>(null);
+  const previewGeneration = useRef(0);
+  const previewOperation = useRef<number | null>(null);
   const previewStart = useRef(0);
   const { settings, user } = useApp();
   const saved = useIsSaved(user?.id ?? null, video.id);
@@ -46,31 +49,96 @@ export function Thumb({ video, width = 480 }: { video: VideoDto; width?: number 
       ? Math.min(100, (video.progress.position / video.duration) * 100)
       : 0;
 
+  const clearPreviewTimer = useCallback(() => {
+    if (previewTimer.current !== null) {
+      window.clearTimeout(previewTimer.current);
+      previewTimer.current = null;
+    }
+  }, []);
+
+  // Matches the player teardown sequence so that the browser releases the
+  // request and decoder before React removes the preview element.
+  const releasePreview = useCallback((updateState = true) => {
+    previewGeneration.current += 1;
+    previewOperation.current = null;
+    clearPreviewTimer();
+
+    const player = previewRef.current;
+    if (player) {
+      player.pause();
+      player.removeAttribute('src');
+      try {
+        player.load();
+      } catch {
+        // The element can already be detaching during React cleanup.
+      }
+    }
+
+    if (updateState) {
+      setPreviewing(false);
+      setPreviewReady(false);
+    }
+  }, [clearPreviewTimer]);
+
   // A short loop feels like YouTube's hover previews without asking the
   // browser to download any video until the pointer is actually over a card.
-  const startPreview = () => {
+  const startPreview = useCallback(() => {
     if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    releasePreview(false);
+    const generation = previewGeneration.current;
     setPreviewReady(false);
-    setPreviewing(true);
-  };
+    // Defer mounting by one task so a rapid pointer move can cancel it before
+    // the browser starts a request.
+    previewTimer.current = window.setTimeout(() => {
+      previewTimer.current = null;
+      if (previewGeneration.current === generation) {
+        previewOperation.current = generation;
+        setPreviewing(true);
+      }
+    }, 0);
+  }, [releasePreview]);
 
-  const stopPreview = () => {
-    previewRef.current?.pause();
-    setPreviewing(false);
-    setPreviewReady(false);
-  };
+  const stopPreview = useCallback(() => releasePreview(), [releasePreview]);
 
-  const playPreview = () => {
+  const playPreview = useCallback(() => {
     const player = previewRef.current;
     if (!player) return;
+    const generation = previewOperation.current;
+    if (generation === null || generation !== previewGeneration.current) return;
 
     // Avoid spoilers from the very first frame while leaving enough room for
     // a six-second loop, including on short clips.
     const duration = Number.isFinite(player.duration) ? player.duration : video.duration ?? 0;
     previewStart.current = duration > 12 ? Math.min(duration * 0.1, duration - 6) : 0;
     player.currentTime = previewStart.current;
-    void player.play().then(() => setPreviewReady(true)).catch(() => setPreviewing(false));
-  };
+    void player.play()
+      .then(() => {
+        if (previewOperation.current === generation && previewGeneration.current === generation && previewRef.current === player) {
+          setPreviewReady(true);
+        }
+      })
+      .catch(() => {
+        if (previewOperation.current === generation && previewGeneration.current === generation && previewRef.current === player) {
+          releasePreview();
+        }
+      });
+  }, [releasePreview, video.duration]);
+
+  const setPreviewRef = useCallback((player: HTMLVideoElement | null) => {
+    if (!player && previewRef.current) {
+      const previous = previewRef.current;
+      previous.pause();
+      previous.removeAttribute('src');
+      try {
+        previous.load();
+      } catch {
+        // The browser may have already started removing the element.
+      }
+    }
+    previewRef.current = player;
+  }, []);
+
+  useLayoutEffect(() => () => releasePreview(), [releasePreview, video.id]);
 
   return (
     <div
@@ -98,7 +166,8 @@ export function Thumb({ video, width = 480 }: { video: VideoDto; width?: number 
 
       {previewing ? (
         <video
-          ref={previewRef}
+          key={video.id}
+          ref={setPreviewRef}
           className="thumb-preview"
           src={urls.original(video.id)}
           muted
