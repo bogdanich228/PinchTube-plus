@@ -15,7 +15,7 @@ import fsp from 'node:fs/promises';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { canSeeChannelArt, canSeeVideo, getThumbnailSource } from '../modules/video/video.service.js';
 import { channelArtwork } from '../modules/catalog/catalog.service.js';
-import { personImagePath } from '../modules/people/people.service.js';
+import { actorBannerPath, personImagePath } from '../modules/people/people.service.js';
 import { contentTypeFor, normaliseWidth, resizedImage } from '../media/images.js';
 import { posterStateForVideo } from '../media/poster.js';
 
@@ -67,6 +67,9 @@ export function registerImageRoutes(app: FastifyInstance): void {
     if (!source) return reply.code(404).send({ error: 'Actor not found' });
     return sendImage(request, reply, source, null, 300);
   });
+
+  app.get<{ Params: IdParams }>('/api/images/actors/:id/banner', async (request, reply) =>
+    sendImage(request, reply, actorBannerPath(request.user!, request.params.id), null, 300));
 
   app.get<{ Params: IdParams }>('/api/images/producers/:id', async (request, reply) => {
     const { id } = request.params;

@@ -85,7 +85,7 @@ export function Channels() {
 }
 
 /** A channel's description, cut to three lines with "Show more" if there is more to show. */
-function ChannelPlot({ text }: { text: string }) {
+export function ChannelPlot({ text }: { text: string }) {
   const { t } = useI18n();
   const body = useRef<HTMLDivElement>(null);
   const [expanded, setExpanded] = useState(false);

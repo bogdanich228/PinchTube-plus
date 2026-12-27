@@ -232,6 +232,7 @@ export const en = {
   'catalog.channels.latest': 'latest {date}',
   'catalog.channels.edit': 'Edit channel',
   'catalog.channels.empty.videos': 'This channel has no videos matching those filters.',
+  'catalog.people.description': 'Description', 'catalog.people.banner': 'Banner', 'catalog.people.removeBanner': 'Remove banner', 'catalog.people.imageRequirements': 'JPEG, PNG or WebP, up to 15 MB.',
   'catalog.people.addActor': 'Add actor',
   'catalog.people.addProducer': 'Add producer',
   'catalog.people.edit': 'Edit',

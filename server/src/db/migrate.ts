@@ -68,13 +68,15 @@ export function migrateDatabase(database: Database.Database, databasePath: strin
   }
 }
 
-/** Replays the known layout 6–14 additions, guarded by SQLite introspection. */
+/** Replays the known layout 6–15 additions, guarded by SQLite introspection. */
 function repairKnownSchema(database: Database.Database, databasePath: string): void {
   requireTable(database, 'progress', databasePath);
   requireTable(database, 'videos', databasePath);
   addColumnIfMissing(database, 'progress', 'watched_at', 'INTEGER');
   database.exec(CHANNEL_EDITS_TABLE);
   database.exec(ACTORS_TABLE);
+  addColumnIfMissing(database, 'actors', 'description', 'TEXT');
+  addColumnIfMissing(database, 'actors', 'banner_version', 'INTEGER NOT NULL DEFAULT 0');
   database.exec(PRODUCERS_TABLE);
   addColumnIfMissing(database, 'producers', 'image_version', 'INTEGER NOT NULL DEFAULT 0');
   database.exec(TAGS_TABLE);
@@ -86,6 +88,7 @@ function repairKnownSchema(database: Database.Database, databasePath: string): v
 
 function schemaNeedsRepair(database: Database.Database): boolean {
   return !hasColumn(database, 'progress', 'watched_at') || !hasColumn(database, 'videos', 'source_url') || !hasColumn(database, 'videos', 'short_mode') ||
+    !hasColumn(database, 'actors', 'description') || !hasColumn(database, 'actors', 'banner_version') ||
     !hasColumn(database, 'producers', 'image_version') ||
     ['scan_issues', 'channel_edits', 'actors', 'video_actors', 'producers', 'video_producers', 'tags', 'video_tags'].some((table) => !hasTable(database, table)) ||
     ['idx_scan_issues_channel', 'idx_video_actors_video', 'idx_video_producers_video', 'idx_video_tags_video', 'idx_videos_short_mode'].some((index) => !hasIndex(database, index));
@@ -95,7 +98,7 @@ function assertCurrentSchema(database: Database.Database, databasePath: string):
   const requiredColumns: Record<string, string[]> = {
     scan_issues: ['path', 'channel_id', 'kind', 'detail', 'size', 'mtime', 'directory'],
     progress: ['watched_at'], videos: ['source_url', 'short_mode'], channel_edits: ['channel_id', 'title', 'plot', 'art_version'],
-    actors: ['id', 'name', 'image_version', 'created_at'], video_actors: ['video_id', 'actor_id', 'position'],
+    actors: ['id', 'name', 'description', 'banner_version', 'image_version', 'created_at'], video_actors: ['video_id', 'actor_id', 'position'],
     producers: ['id', 'name', 'image_version', 'created_at'], video_producers: ['video_id', 'producer_id', 'position'],
     tags: ['id', 'name', 'created_at'], video_tags: ['video_id', 'tag_id', 'position'],
   };

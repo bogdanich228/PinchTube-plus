@@ -1,4 +1,4 @@
-export const SCHEMA_VERSION = 14;
+export const SCHEMA_VERSION = 15;
 
 export const CHANNEL_EDITS_TABLE = `
     CREATE TABLE IF NOT EXISTS channel_edits (
@@ -12,6 +12,7 @@ export const CHANNEL_EDITS_TABLE = `
 export const ACTORS_TABLE = `
     CREATE TABLE IF NOT EXISTS actors (
       id TEXT PRIMARY KEY, name TEXT NOT NULL UNIQUE COLLATE NOCASE,
+      description TEXT, banner_version INTEGER NOT NULL DEFAULT 0,
       image_version INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL
     );
     CREATE TABLE IF NOT EXISTS video_actors (

@@ -89,6 +89,8 @@ export interface VideoDiagnosticsDto {
 }
 
 export interface ActorDto {
+  description?: string | null;
+  bannerVersion?: number;
   id: string;
   name: string;
   imageVersion: number;
@@ -354,6 +356,7 @@ export const urls = {
   videoThumb: (id: string, width = 480) => `/api/images/video/${id}/thumb?w=${width}`,
   channelArt: (id: string, kind: 'poster' | 'banner' | 'fanart', width = 320, version = 0) =>
     `/api/images/channel/${id}/${kind}?w=${width}&v=${version}`,
+  actorBanner: (id: string, version: number) => `/api/images/actors/${id}/banner?v=${version}`,
   actorImage: (id: string, version = 0) => `/api/images/actors/${id}?v=${version}`,
   producerImage: (id: string, version = 0) => `/api/images/producers/${id}?v=${version}`,
   original: (id: string) => `/api/stream/${id}/original`,
