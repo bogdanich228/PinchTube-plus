@@ -1,3 +1,4 @@
+import { CATALOG_VIDEO } from '../video/video.repository.js';
 import { db } from '../../db/index.js';
 import type Database from 'better-sqlite3';
 
@@ -14,7 +15,7 @@ export interface CatalogChannelRow {
   unwatched_count: number;
 }
 
-const CHANNEL_SELECT = `SELECT c.id, c.title, c.plot, c.poster, c.banner, c.fanart, COALESCE(e.art_version, 0) AS art_version, COUNT(v.id) AS video_count, MAX(v.aired) AS latest_aired, SUM(CASE WHEN v.id IS NOT NULL AND COALESCE(p.watched, 0) = 0 THEN 1 ELSE 0 END) AS unwatched_count FROM channels c LEFT JOIN channel_edits e ON e.channel_id = c.id LEFT JOIN videos v ON v.channel_id = c.id LEFT JOIN progress p ON p.video_id = v.id AND p.user_id = @viewerId`;
+const CHANNEL_SELECT = `SELECT c.id, c.title, c.plot, c.poster, c.banner, c.fanart, COALESCE(e.art_version, 0) AS art_version, COUNT(v.id) AS video_count, MAX(v.aired) AS latest_aired, SUM(CASE WHEN v.id IS NOT NULL AND COALESCE(p.watched, 0) = 0 THEN 1 ELSE 0 END) AS unwatched_count FROM channels c LEFT JOIN channel_edits e ON e.channel_id = c.id LEFT JOIN videos v ON v.channel_id = c.id AND ${CATALOG_VIDEO} LEFT JOIN progress p ON p.video_id = v.id AND p.user_id = @viewerId`;
 
 /** Allows catalog aggregation to be exercised against an isolated SQLite fixture. */
 export function channelRowsFor(database: Database.Database, scope: string, viewerId: number, order: 'name' | 'recent'): CatalogChannelRow[] {

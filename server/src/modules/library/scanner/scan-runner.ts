@@ -5,12 +5,13 @@ import crypto from 'node:crypto';
 import { paths } from '../../../config.js';
 import { channelEdit, editedArt } from '../../../lib/channel-edits.js';
 import { chaptersFromDescription, chaptersFromProbe, isYoutubeId, youtubeIdFromName } from '../../../library/chapters.js';
-import { inspectMedia, mediaInfo, PROBE_CONCURRENCY } from '../../../library/ffprobe.js';
+import { inspectMedia, isStillFormat, mediaExclusion, mediaInfo, PROBE_CONCURRENCY } from '../../../library/ffprobe.js';
 import { readChannelNfo, readVideoNfo, writeVideoNfo, type VideoNfo } from '../../../library/nfo.js';
 import { getSettings } from '../../settings/settings.service.js';
 import { findImage, groupVideoFiles, isPartialDownload, pool, VIDEO_EXT } from './scan-files.js';
 import {
   channelForRefresh,
+  excludeScannedVideo,
   findVideo,
   isUnchangedDirectory,
   knownVideoCount,
@@ -316,19 +317,26 @@ async function processVideo(root: string, dir: string, channelId: string, starte
   const existing = findVideo(id);
   const previous = scanIssue(file);
   const contentChanged = !existing || existing.mtime !== mtime || existing.size !== stat.size;
-  if (mode === 'incremental' && previous?.kind === 'metadata' && previous.size === stat.size && previous.mtime === mtime) {
+  const legacyImage = isStillFormat(existing?.container);
+  if (!legacyImage && mode === 'incremental' && previous?.kind === 'metadata' && previous.size === stat.size && previous.mtime === mtime) {
     preserveScannedVideo(channelId, file, startedAt);
     return;
   }
-  if (unchangedDirectory && !contentChanged && existing?.vcodec && existing.chapters !== null && !previous) {
+  if (!legacyImage && unchangedDirectory && !contentChanged && existing?.vcodec && existing.chapters !== null && !previous) {
     preserveScannedVideo(channelId, file, startedAt);
     return;
   }
   try {
-    const needsProbe = mode === 'targeted' || contentChanged || !existing?.vcodec || existing.chapters === null || Boolean(previous);
+    const needsProbe = mode !== 'incremental' || legacyImage || contentChanged || !existing?.vcodec || existing.chapters === null || Boolean(previous);
     const result = needsProbe ? await inspectMedia(file, () => mediaEntry(root, file)) : null;
     const info = result?.data ? mediaInfo(result.data) : null;
     if (result && !info) {
+      const reason = mediaExclusion(result);
+      if (reason) {
+        saveScanIssue(channelId, file, 'metadata', reason, stat);
+        if (existing) excludeScannedVideo(channelId, file, startedAt);
+        return;
+      }
       saveScanIssue(channelId, file, result.accessError ? 'access' : 'metadata',
         result.error ?? 'FFprobe found no video stream', stat);
       preserveScannedVideo(channelId, file, startedAt);

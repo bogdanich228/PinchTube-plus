@@ -7,17 +7,24 @@ import type { ActorDto, ProducerDto, QueryOptions, SortKey, TagDto, VideoDto, Vi
 export type { ActorDto, ProducerDto, QueryOptions, SortKey, TagDto, VideoDto, VideoRow, Viewer } from './video.types.js';
 export { mapVideo } from './video.mapper.js';
 
-export function channelScope(viewer: Viewer, column = 'v.channel_id'): string {
-  if (viewer.isAdmin || viewer.allChannels) return '1 = 1';
-  return `${column} IN (SELECT channel_id FROM user_channels WHERE user_id = @viewerId)`;
+export function channelScope(viewer: Viewer, column?: string): string {
+  const access = viewer.isAdmin || viewer.allChannels ? '1 = 1'
+    : `${column ?? 'v.channel_id'} IN (SELECT channel_id FROM user_channels WHERE user_id = @viewerId)`;
+  return column ? access : `${repository.CATALOG_VIDEO} AND ${access}`;
 }
 export function ownerSees(pl: string, owner: string, v: string): string {
   return `(${owner}.is_admin = 1 OR ${owner}.all_channels = 1 OR ${v}.channel_id IN (SELECT channel_id FROM user_channels WHERE user_id = ${pl}.user_id))`;
 }
 export const GRANTED_VIDEOS = `SELECT gi.video_id FROM playlist_items gi JOIN playlists gp ON gp.id = gi.playlist_id JOIN users gu ON gu.id = gp.user_id JOIN videos gv ON gv.id = gi.video_id WHERE gp.strict = 0 AND gp.shared = 1 AND gp.user_id <> @viewerId AND ${ownerSees('gp', 'gu', 'gv')}`;
-export function videoScope(viewer: Viewer): string {
+function authorizedVideo(viewer: Viewer): string {
   if (viewer.isAdmin || viewer.allChannels) return '1 = 1';
-  return `(${channelScope(viewer)} OR v.id IN (${GRANTED_VIDEOS}))`;
+  return `(${channelScope(viewer, 'v.channel_id')} OR v.id IN (${GRANTED_VIDEOS}))`;
+}
+export function videoScope(viewer: Viewer): string {
+  return `${repository.CATALOG_VIDEO} AND ${authorizedVideo(viewer)}`;
+}
+export function isExcludedVideo(viewer: Viewer, id: string): boolean {
+  return repository.hasVideoAccess(id, viewer.id, `${authorizedVideo(viewer)} AND NOT ${repository.CATALOG_VIDEO}`);
 }
 export function canSeeChannel(viewer: Viewer, channelId: string): boolean { return viewer.isAdmin || viewer.allChannels || repository.hasChannelAccess(viewer.id, channelId); }
 export function canSeeVideo(viewer: Viewer, videoId: string): boolean { return viewer.isAdmin || viewer.allChannels || repository.hasVideoAccess(videoId, viewer.id, videoScope(viewer)); }

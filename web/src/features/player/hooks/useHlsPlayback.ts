@@ -272,6 +272,10 @@ export function useHlsPlayback({
         const status = (data.response as { code?: unknown } | undefined)?.code;
         if (typeof status === 'number') addNetworkDiagnostic(video.id, status);
         if (!data.fatal) return;
+        if (status === 415 || status === 404) {
+          failPlayback();
+          return;
+        }
         if (tsOriginal && !safe) {
           retryOriginal();
           return;

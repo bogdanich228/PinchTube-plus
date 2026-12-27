@@ -23,6 +23,7 @@ export interface ExistingVideo {
   id: string;
   mtime: number;
   size: number;
+  container: string | null;
   vcodec: string | null;
   chapters: string | null;
   short_mode: 'auto' | 'short' | 'regular';

@@ -27,7 +27,10 @@ export function useWatchVideoData(id: string, setExpanded: (expanded: boolean) =
         setWatched(payload.video.progress.watched);
       })
       .catch((err) => {
-        if (!controller.signal.aborted) setError(err?.message ?? tRef.current('watch.loadFailed'));
+        if (controller.signal.aborted) return;
+        if (err?.status === 415) setError(tRef.current('index.reason.invalidMedia'));
+        else if (err?.status === 404) setError(tRef.current('watch.loadFailed'));
+        else setError(err?.message ?? tRef.current('watch.loadFailed'));
       });
 
     return () => {

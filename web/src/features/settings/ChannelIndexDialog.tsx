@@ -9,6 +9,8 @@ import { formatBytes } from '../../shared/utils/format';
 
 const tabs = ['all', 'library', 'outside'] as const;
 const reasonKeys = {
+  staticImage: 'index.reason.staticImage',
+  invalidMedia: 'index.reason.invalidMedia',
   hiddenPath: 'index.reason.hiddenPath',
   depth: 'index.reason.depth',
   partial: 'index.reason.partial',

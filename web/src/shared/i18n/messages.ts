@@ -125,6 +125,8 @@ export const en = {
   'index.reason.symlink': "The path contains a symbolic link.",
   'index.reason.hiddenWatched': "The catalog hides watched videos in your settings.",
   'index.reason.scan': "Indexing encountered an error.",
+  'index.reason.staticImage': "This file is a still image.",
+  'index.reason.invalidMedia': "This file contains no supported video stream.",
   'index.reason.unknown': "The reason is unknown. Run diagnostics again to check for changes.",
   'common.search': 'Search',
   'common.back': 'Back',

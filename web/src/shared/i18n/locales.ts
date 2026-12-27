@@ -411,6 +411,8 @@ const indexMessages: Record<'ru' | 'kk' | 'uk' | 'es' | 'fr' | 'be' | 'de', Pick
     'index.reason.symlink': "Путь содержит символическую ссылку.",
     'index.reason.hiddenWatched': "В настройках каталога включено скрытие просмотренных видео.",
     'index.reason.scan': "При индексации произошла ошибка.",
+    'index.reason.staticImage': "Файл содержит статичное изображение.",
+    'index.reason.invalidMedia': "В файле нет поддерживаемого видеопотока.",
     'index.reason.unknown': "Причина неизвестна. Повторите диагностику, чтобы проверить изменения.",
   },
   kk: {
@@ -465,6 +467,8 @@ const indexMessages: Record<'ru' | 'kk' | 'uk' | 'es' | 'fr' | 'be' | 'de', Pick
     'index.reason.symlink': "Жолда символдық сілтеме бар.",
     'index.reason.hiddenWatched': "Каталог баптауларында көрілген бейнелер жасырылған.",
     'index.reason.scan': "Индекстеу кезінде қате шықты.",
+    'index.reason.staticImage': "Файлда қозғалмайтын кескін бар.",
+    'index.reason.invalidMedia': "Файлда қолдау көрсетілетін бейне ағыны жоқ.",
     'index.reason.unknown': "Себебі белгісіз. Өзгерістерді тексеру үшін диагностиканы қайталаңыз.",
   },
   uk: {
@@ -519,6 +523,8 @@ const indexMessages: Record<'ru' | 'kk' | 'uk' | 'es' | 'fr' | 'be' | 'de', Pick
     'index.reason.symlink': "Шлях містить символічне посилання.",
     'index.reason.hiddenWatched': "У налаштуваннях каталогу приховано переглянуті відео.",
     'index.reason.scan': "Під час індексації сталася помилка.",
+    'index.reason.staticImage': "Файл містить статичне зображення.",
+    'index.reason.invalidMedia': "У файлі немає підтримуваного відеопотоку.",
     'index.reason.unknown': "Причина невідома. Повторіть діагностику, щоб перевірити зміни.",
   },
   es: {
@@ -573,6 +579,8 @@ const indexMessages: Record<'ru' | 'kk' | 'uk' | 'es' | 'fr' | 'be' | 'de', Pick
     'index.reason.symlink': "La ruta contiene un enlace simbólico.",
     'index.reason.hiddenWatched': "Tu configuración oculta los vídeos vistos en el catálogo.",
     'index.reason.scan': "Se produjo un error al indexar.",
+    'index.reason.staticImage': "El archivo contiene una imagen fija.",
+    'index.reason.invalidMedia': "El archivo no contiene ninguna pista de vídeo compatible.",
     'index.reason.unknown': "Se desconoce el motivo. Repite el diagnóstico para comprobar si hay cambios.",
   },
   fr: {
@@ -627,6 +635,8 @@ const indexMessages: Record<'ru' | 'kk' | 'uk' | 'es' | 'fr' | 'be' | 'de', Pick
     'index.reason.symlink': "Le chemin contient un lien symbolique.",
     'index.reason.hiddenWatched': "Les réglages du catalogue masquent les vidéos déjà vues.",
     'index.reason.scan': "Une erreur est survenue pendant l’indexation.",
+    'index.reason.staticImage': "Ce fichier contient une image fixe.",
+    'index.reason.invalidMedia': "Ce fichier ne contient aucun flux vidéo pris en charge.",
     'index.reason.unknown': "La cause est inconnue. Relancez le diagnostic pour vérifier les changements.",
   },
   be: {
@@ -681,6 +691,8 @@ const indexMessages: Record<'ru' | 'kk' | 'uk' | 'es' | 'fr' | 'be' | 'de', Pick
     'index.reason.symlink': "Шлях утрымлівае сімвалічную спасылку.",
     'index.reason.hiddenWatched': "У наладах каталога прагледжаныя відэа схаваныя.",
     'index.reason.scan': "Падчас індэксацыі адбылася памылка.",
+    'index.reason.staticImage': "Файл змяшчае статычную выяву.",
+    'index.reason.invalidMedia': "У файле няма відэапатоку, які падтрымліваецца.",
     'index.reason.unknown': "Прычына невядомая. Паўтарыце дыягностыку, каб праверыць змены.",
   },
   de: {
@@ -735,6 +747,8 @@ const indexMessages: Record<'ru' | 'kk' | 'uk' | 'es' | 'fr' | 'be' | 'de', Pick
     'index.reason.symlink': "Der Pfad enthält einen symbolischen Link.",
     'index.reason.hiddenWatched': "Deine Katalogeinstellungen blenden angesehene Videos aus.",
     'index.reason.scan': "Bei der Indexierung ist ein Fehler aufgetreten.",
+    'index.reason.staticImage': "Die Datei enthält ein Standbild.",
+    'index.reason.invalidMedia': "Die Datei enthält keinen unterstützten Videostream.",
     'index.reason.unknown': "Die Ursache ist unbekannt. Wiederhole die Diagnose, um Änderungen zu prüfen.",
   },
 };

@@ -364,7 +364,7 @@ export const urls = {
 };
 
 export type IndexStatus = 'indexed' | 'excluded' | 'pending' | 'metadata' | 'access' | 'unsupported' | 'unindexed' | 'missing' | 'unknown';
-export type IndexReason = IndexStatus | 'hiddenPath' | 'depth' | 'partial' | 'symlink' | 'hiddenWatched' | 'scan';
+export type IndexReason = IndexStatus | 'hiddenPath' | 'depth' | 'partial' | 'symlink' | 'hiddenWatched' | 'scan' | 'staticImage' | 'invalidMedia';
 
 export interface IndexDiagnosticFile {
   name: string;

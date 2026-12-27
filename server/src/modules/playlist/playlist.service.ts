@@ -1,3 +1,4 @@
+import { CATALOG_VIDEO } from '../video/video.repository.js';
 import { QUALITY_CHOICES } from '../../media/renditions.js';
 import { mergeOrder } from '../queue/queue.service.js';
 import { channelScope, mapVideo, ownerSees } from '../video/video.service.js';
@@ -13,7 +14,7 @@ export interface PlaylistDto {
 }
 
 function itemScope(viewer: Viewer): string {
-  return `(${channelScope(viewer)} OR (pl.strict = 0 AND pl.user_id <> @viewerId AND ${ownerSees('pl', 'u', 'v')}))`;
+  return `${CATALOG_VIDEO} AND (${channelScope(viewer, 'v.channel_id')} OR (pl.strict = 0 AND pl.user_id <> @viewerId AND ${ownerSees('pl', 'u', 'v')}))`;
 }
 
 function mapPlaylist(row: repository.PlaylistRow, viewer: Viewer): PlaylistDto {

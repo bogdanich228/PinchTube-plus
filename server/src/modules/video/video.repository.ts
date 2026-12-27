@@ -2,6 +2,10 @@ import { db } from '../../db/index.js';
 import { getSettings } from '../settings/settings.service.js';
 import type { ActorDto, ProducerDto, TagDto, VideoRow } from './video.types.js';
 
+// Exclude quarantined rows and images indexed before the next scanner pass.
+export const CATALOG_VIDEO = `(COALESCE(v.container, '') NOT IN ('unsupported', 'image2', 'image2pipe')
+  AND COALESCE(v.container, '') NOT GLOB '*_pipe')`;
+
 const CATALOG_SOURCE = `
   FROM videos v JOIN channels c ON c.id = v.channel_id
   LEFT JOIN progress p ON p.video_id = v.id AND p.user_id = @viewerId
@@ -95,11 +99,11 @@ export function countAutoClassified(): number {
 }
 export interface ThumbnailSourceRow { thumb: string | null; channel_id: string; path: string; duration: number | null; mtime: number | null; }
 export function thumbnailSource(videoId: string): ThumbnailSourceRow | undefined {
-  return db.prepare('SELECT thumb, channel_id, path, duration, mtime FROM videos WHERE id = ?').get(videoId) as ThumbnailSourceRow | undefined;
+  return db.prepare(`SELECT thumb, channel_id, path, duration, mtime FROM videos v WHERE id = ? AND ${CATALOG_VIDEO}`).get(videoId) as ThumbnailSourceRow | undefined;
 }
 
 export function posterCandidates(channelId: string | null): { id: string }[] {
-  const sql = "SELECT id FROM videos WHERE (thumb IS NULL OR thumb = '')";
+  const sql = `SELECT id FROM videos v WHERE ${CATALOG_VIDEO} AND (thumb IS NULL OR thumb = '')`;
   if (channelId === null) return db.prepare(sql).all() as { id: string }[];
   return db.prepare(sql + ' AND channel_id = ?').all(channelId) as { id: string }[];
 }

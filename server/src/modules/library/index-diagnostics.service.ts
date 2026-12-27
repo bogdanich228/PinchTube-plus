@@ -27,7 +27,7 @@ interface Inventory {
 }
 
 type Status = 'indexed' | 'excluded' | 'pending' | 'metadata' | 'access' | 'unsupported' | 'unindexed' | 'missing' | 'unknown';
-type Reason = Status | 'hiddenPath' | 'depth' | 'partial' | 'symlink' | 'hiddenWatched' | 'scan';
+type Reason = Status | 'hiddenPath' | 'depth' | 'partial' | 'symlink' | 'hiddenWatched' | 'scan' | 'staticImage' | 'invalidMedia';
 interface FileDiagnostic {
   name: string;
   relativePath: string;
@@ -151,6 +151,9 @@ function classify(context: ChannelContext, disk: DiskEntry | undefined, row: Ret
       : { ...result, status: 'missing', reason: 'missing' };
   }
   if (issue && (issue.mtime === null || (issue.mtime === disk.mtime && issue.size === disk.size))) {
+    if (issue.kind === 'metadata' && (issue.detail === 'staticImage' || issue.detail === 'invalidMedia')) {
+      return { ...result, status: 'unsupported', reason: issue.detail, inLibrary: false };
+    }
     return { ...result, status: issue.kind === 'scan' ? 'unknown' : issue.kind, reason: issue.kind, detail: issue.detail };
   }
   if (row) {

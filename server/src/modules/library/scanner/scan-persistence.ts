@@ -2,7 +2,7 @@ import { db } from '../../../db/index.js';
 import { writeVideoNfo, type VideoNfo } from '../../../library/nfo.js';
 import type { ExistingVideo, VideoRow } from './scan.types.js';
 
-const SCAN_LOGIC_VERSION = 7;
+const SCAN_LOGIC_VERSION = 8;
 
 const upsertChannel = db.prepare(`
   INSERT INTO channels (id, folder, path, title, plot, poster, banner, fanart, nfo_mtime, last_seen)
@@ -12,7 +12,7 @@ const upsertChannel = db.prepare(`
     poster = excluded.poster, banner = excluded.banner, fanart = excluded.fanart,
     nfo_mtime = excluded.nfo_mtime, last_seen = excluded.last_seen
 `);
-const selectVideo = db.prepare('SELECT id, mtime, size, vcodec, chapters, short_mode FROM videos WHERE id = ?');
+const selectVideo = db.prepare('SELECT id, mtime, size, container, vcodec, chapters, short_mode FROM videos WHERE id = ?');
 const insertVideo = db.prepare(`
   INSERT INTO videos (
     id, channel_id, path, dir, rel_path, season, title, plot, aired,
@@ -30,7 +30,7 @@ const insertVideo = db.prepare(`
     duration = COALESCE(excluded.duration, videos.duration),
     width = COALESCE(excluded.width, videos.width), height = COALESCE(excluded.height, videos.height),
     fps = COALESCE(excluded.fps, videos.fps), vcodec = COALESCE(excluded.vcodec, videos.vcodec),
-    acodec = COALESCE(excluded.acodec, videos.acodec), container = COALESCE(excluded.container, videos.container),
+    acodec = COALESCE(excluded.acodec, videos.acodec), container = COALESCE(excluded.container, NULLIF(videos.container, 'unsupported')),
     bitrate = COALESCE(excluded.bitrate, videos.bitrate), size = excluded.size, mtime = excluded.mtime,
     thumb = excluded.thumb, subtitles = excluded.subtitles,
     youtube_id = COALESCE(excluded.youtube_id, videos.youtube_id), source_url = excluded.source_url,
@@ -47,6 +47,14 @@ export function preserveScannedChannel(channelId: string, seenAt: number): void 
 
 export function preserveScannedVideo(channelId: string, file: string, seenAt: number): void {
   touchVideo.run(seenAt, file, channelId);
+}
+
+// Keep the ID and user relationships so replacing a bad file restores them.
+// Clear stale probe fields because the normal upsert preserves missing values.
+export function excludeScannedVideo(channelId: string, file: string, seenAt: number): void {
+  db.prepare(`UPDATE videos SET container = 'unsupported', last_seen = ?, duration = NULL,
+    width = NULL, height = NULL, fps = NULL, vcodec = NULL, acodec = NULL, bitrate = NULL
+    WHERE channel_id = ? AND path = ?`).run(seenAt, channelId, file);
 }
 
 export function preserveScannedSubtree(channelId: string, directory: string, prefix: string, seenAt: number): void {

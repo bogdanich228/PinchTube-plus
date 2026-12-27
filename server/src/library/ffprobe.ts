@@ -119,7 +119,7 @@ function parseFps(raw: unknown): number | null {
 }
 
 // Keep input self-contained. Playlist and reference demuxers can open other files.
-const MEDIA_FORMATS = 'mov,matroska,webm,avi,flv,live_flv,mpegts,mpegtsraw,mpeg,mpegvideo,asf,ogg,h264,hevc,vc1,ivf,rm,m4v,mjpeg,dv,nut';
+const MEDIA_FORMATS = 'mov,matroska,webm,avi,flv,live_flv,mpegts,mpegtsraw,mpeg,mpegvideo,asf,ogg,h264,hevc,vc1,ivf,rm,m4v,mjpeg,dv,nut,png_pipe,jpeg_pipe,bmp_pipe,webp_pipe,tiff_pipe';
 
 export async function inspectMedia(
   file: string,
@@ -182,11 +182,31 @@ export async function inspectMedia(
   });
 }
 
+// Image demuxers also expose a "video" stream. A PNG/MJPEG codec inside
+// an actual movie, or a movie without a duration, is not evidence of a still.
+export function isStillFormat(format: string | null | undefined): boolean {
+  return Boolean(format?.split(',').some(name => /^(?:image2(?:pipe)?|.+_pipe)$/i.test(name)));
+}
+
+export function mediaExclusion(result: { data: ProbeData | null; error: string | null; accessError?: true }) {
+  if (result.accessError) return null;
+  if (result.data) {
+    if (isStillFormat(result.data.format?.format_name)) return 'staticImage';
+    return mediaInfo(result.data) ? null : 'invalidMedia';
+  }
+  // Keep the demuxer whitelist in place, including for image sequences.
+  const error = result.error ?? '';
+  const rejected = /Format (\w+) not on whitelist/i.exec(error);
+  if (isStillFormat(rejected?.[1])) return 'staticImage';
+  if (rejected || /Invalid data found when processing input|: End of file$/i.test(error)) return 'invalidMedia';
+  return null; // A timeout, missing probe or I/O failure is inconclusive.
+}
+
 export function mediaInfo(data: ProbeData): MediaInfo | null {
   // The first real video stream (not embedded cover art) and the first audio stream.
   const streams = Array.isArray(data.streams) ? data.streams : [];
-  const video = streams.find((s) => s.codec_type === 'video' && s.disposition?.attached_pic !== 1);
-  if (!video) return null;
+  const video = streams.find((s) => s.codec_type === 'video' && s.disposition?.attached_pic !== 1 && s.codec_name !== 'unknown');
+  if (!video || isStillFormat(data.format?.format_name)) return null;
   const audio = streams.find((s) => s.codec_type === 'audio');
 
   const duration =

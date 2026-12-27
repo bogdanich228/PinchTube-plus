@@ -30,6 +30,7 @@ import {
   tagsForVideo,
   continueWatching,
   getVideo,
+  isExcludedVideo,
   mapVideo,
   queryVideos,
   recentlyAdded,
@@ -270,6 +271,7 @@ export function registerLibraryRoutes(app: FastifyInstance): void {
     const { id } = request.params;
     const viewer = request.user!;
     const row = getVideo(viewer, String(id));
+    if (!row && isExcludedVideo(viewer, String(id))) return reply.code(415).send({ error: 'Unsupported media' });
     if (!row) return reply.code(404).send({ error: 'Video not found' });
 
     const settings = settingsFor(viewer.id);
