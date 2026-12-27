@@ -3,7 +3,7 @@ import fsp from 'node:fs/promises';
 import path from 'node:path';
 import type { GroupedVideoFiles } from './scan.types.js';
 
-export const VIDEO_EXT = new Set(['.mp4', '.mkv', '.webm', '.m4v', '.mov', '.avi', '.ts', '.flv']);
+export const VIDEO_EXT = new Set(['.mp4', '.mkv', '.webm', '.m4v', '.mov', '.avi', '.ts', '.mts', '.m2ts', '.m2t', '.mpegts', '.trp', '.flv']);
 const SUBTITLE_EXT = new Set(['.srt', '.vtt']);
 const IMAGE_EXT = ['.jpg', '.jpeg', '.png', '.webp'];
 const PARTIAL_MARKERS = ['.temp', '.part', '.tmp', '.download', '.crdownload', '.ytdl'];

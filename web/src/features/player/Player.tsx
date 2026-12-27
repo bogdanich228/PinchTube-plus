@@ -167,7 +167,8 @@ export const Player = forwardRef<PlayerHandle, PlayerProps>(function Player(
   const isOriginal = quality === 'original' && playback.original.available;
   const isDevice = quality === 'device' && offline !== null;
   /** Playing a whole file (from the server or the browser cache) rather than HLS. */
-  const isDirect = isOriginal || isDevice;
+  const transport = /^(mpegts|mpegtsraw)$/i.test(video.container ?? '');
+  const isDirect = (isOriginal && !transport) || isDevice;
   const isAudio = quality === 'audio';
 
   useEffect(() => {
@@ -255,6 +256,7 @@ export const Player = forwardRef<PlayerHandle, PlayerProps>(function Player(
     isDevice,
     offline,
     isOriginal,
+    transport,
     isAudio,
     videoRef,
     resumeRef,
@@ -324,6 +326,12 @@ export const Player = forwardRef<PlayerHandle, PlayerProps>(function Player(
     };
     const onError = () => {
       addPlayerDiagnostic(video.id, 'playerErrors', String(element.error?.code ?? 'media-error'));
+      if (transport && isOriginal) return; // The HLS hook retries at source resolution.
+      if (transport && isDevice && playback.original.available) {
+        resumeRef.current = element.currentTime || resumeRef.current;
+        setQuality('original');
+        return;
+      }
       // A codec the browser cannot decode: drop to the transcoded ladder.
       if (isDirect) {
         resumeRef.current = element.currentTime || resumeRef.current;
@@ -359,7 +367,7 @@ export const Player = forwardRef<PlayerHandle, PlayerProps>(function Player(
       element.removeEventListener('error', onError);
       element.removeEventListener('ended', onEnded);
     };
-  }, [dragging, isDirect, isDevice, onEnded, showToast, onTimeProp, t]);
+  }, [dragging, transport, isOriginal, playback.original.available, isDirect, isDevice, onEnded, showToast, onTimeProp, t]);
 
   // ------------------------------------------------------------ progress ----
   // Saves the position every few seconds while playing, and when leaving the page.
@@ -638,7 +646,7 @@ export const Player = forwardRef<PlayerHandle, PlayerProps>(function Player(
   /** The transcoded quality being played, as the server names it, or null when unknown. */
   function playingRendition(): string | null {
     if (isAudio) return 'audio';
-    if (isDirect) return null;
+    if (isDirect || isOriginal) return null;
     const hls = hlsRef.current;
     if (hls) {
       const level = hls.levels[hls.currentLevel >= 0 ? hls.currentLevel : hls.loadLevel];
@@ -790,8 +798,8 @@ export const Player = forwardRef<PlayerHandle, PlayerProps>(function Player(
         qualityLabel={currentQualityLabel}
         isDirect={isDirect}
         playingRendition={playingRendition}
-        fileBitrate={isOriginal && video.size && video.duration ? (video.size * 8) / video.duration : null}
-        codec={isOriginal ? video.vcodec : isAudio || isDevice ? null : 'h264'}
+        fileBitrate={isOriginal && !transport && video.size && video.duration ? (video.size * 8) / video.duration : null}
+        codec={isOriginal && !transport ? video.vcodec : isAudio || isDevice ? null : 'h264'}
         onCloseStats={() => setStatsOpen(false)}
         toast={toast}
         error={error}

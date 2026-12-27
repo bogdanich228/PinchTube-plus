@@ -26,9 +26,9 @@ import { getSettings, settingsFor } from '../modules/settings/settings.service.j
 import { getVideo } from '../modules/video/video.service.js';
 import { parseSubtitles } from '../modules/video/video.mapper.js';
 import { downloadName, sendMediaFile } from '../lib/send-file.js';
-import { allowOriginal, findRendition, renditionsFor, shortSide } from '../media/renditions.js';
+import { allowOriginal, isTransportStream, streamRendition, renditionsFor, shortSide } from '../media/renditions.js';
 import { masterPlaylist, segmentCountFor, variantPlaylist } from '../media/hls.js';
-import { encodeStatus, ensureSegment, holdRendition, warmSegments, type TranscodeSource } from '../modules/transcode/transcode.service.js';
+import { encodeStatus, ensurePlaylist, ensureSegment, transportSource, holdRendition, warmSegments, type TranscodeSource } from '../modules/transcode/transcode.service.js';
 
 interface StreamParams { id: string; rendition?: string; segment?: string; file?: string; }
 interface StreamQuery { download?: string; }
@@ -70,7 +70,7 @@ export function registerStreamRoutes(app: FastifyInstance): void {
     }
 
     const extension = path.extname(row.path).toLowerCase();
-    const contentType = CONTAINER_TYPES[extension] ?? 'application/octet-stream';
+    const contentType = isTransportStream(row) ? 'video/mp2t' : CONTAINER_TYPES[extension] ?? 'application/octet-stream';
     const saveAs = request.query?.download === '1' ? downloadName(row.title, extension.slice(1) || 'mp4') : undefined;
     return sendMediaFile(request, reply, row.path, contentType, saveAs);
   });
@@ -81,7 +81,7 @@ export function registerStreamRoutes(app: FastifyInstance): void {
     const { id } = request.params;
     const row = getVideo(request.user!, String(id));
     if (!row) return reply.code(404).send({ error: 'Video not found' });
-    if (!row.duration) return reply.code(409).send({ error: 'Video duration is unknown — run a full rescan' });
+    if (!row.duration && !isTransportStream(row)) return reply.code(409).send({ error: 'Video duration is unknown — run a full rescan' });
 
     const renditions = renditionsFor(shortSide(row.width, row.height), settingsFor(request.user!.id).playback.maxQuality);
     reply.header('Content-Type', 'application/vnd.apple.mpegurl');
@@ -94,41 +94,56 @@ export function registerStreamRoutes(app: FastifyInstance): void {
     const { id, rendition } = request.params;
     const row = getVideo(request.user!, String(id));
     if (!row) return reply.code(404).send({ error: 'Video not found' });
-    if (!row.duration) return reply.code(409).send({ error: 'Video duration is unknown — run a full rescan' });
-    if (!findRendition(String(rendition))) return reply.code(404).send({ error: 'Unknown quality' });
+    const rend = streamRendition(String(rendition), isTransportStream(row), settingsFor(request.user!.id).playback.maxQuality);
+    if (!rend) return reply.code(404).send({ error: 'Unknown quality' });
 
     reply.header('Content-Type', 'application/vnd.apple.mpegurl');
     reply.header('Cache-Control', 'no-cache');
-    return reply.send(variantPlaylist(row.duration, getSettings().transcode.segmentSeconds));
+    const seconds = getSettings().transcode.segmentSeconds;
+    if (isTransportStream(row)) {
+      const source = await transportSource(row, rend.id, seconds);
+      if (source.transport?.complete) {
+        const controller = new AbortController();
+        const abort = () => controller.abort();
+        reply.raw.once('close', abort);
+        try {
+          return reply.send(await ensurePlaylist(source, rend, controller.signal));
+        } catch (error) {
+          if (controller.signal.aborted) return reply;
+          request.log.warn(`playlist ${row.id}/${rend.id} failed: ${errorText(error)}`);
+          return reply.code(503).send({ error: 'Could not prepare playlist' });
+        } finally {
+          reply.raw.removeListener('close', abort);
+        }
+      }
+    }
+    if (!row.duration) return reply.code(409).send({ error: 'Video duration is unknown' });
+    return reply.send(variantPlaylist(row.duration, seconds));
   });
 
   // One segment. Waits while the transcoder makes it if it is not ready yet.
   app.get<{ Params: StreamParams }>('/api/stream/:id/:rendition/:segment', async (request, reply) => {
     const { id, rendition, segment } = request.params;
-    const match = /^seg-(\d{5})\.ts$/.exec(String(segment));
+    const match = /^seg-(\d{5,9})\.ts$/.exec(String(segment));
     if (!match) return reply.code(404).send({ error: 'Not a segment' });
 
     const row = getVideo(request.user!, String(id));
     if (!row) return reply.code(404).send({ error: 'Video not found' });
-    if (!row.duration) return reply.code(409).send({ error: 'Video duration is unknown' });
+    if (!row.duration && !isTransportStream(row)) return reply.code(409).send({ error: 'Video duration is unknown' });
 
-    const rend = findRendition(String(rendition));
+    const rend = streamRendition(String(rendition), isTransportStream(row), settingsFor(request.user!.id).playback.maxQuality);
     if (!rend) return reply.code(404).send({ error: 'Unknown quality' });
 
     const settings = getSettings();
     const index = parseInt(match[1], 10);
-    const total = segmentCountFor(row.duration, settings.transcode.segmentSeconds);
-    if (index < 0 || index >= total) return reply.code(404).send({ error: 'Segment out of range' });
+    const source: TranscodeSource = isTransportStream(row)
+      ? await transportSource(row, rend.id, settings.transcode.segmentSeconds)
+      : { id: row.id, path: row.path, duration: row.duration ?? 0, width: row.width, height: row.height };
+    if (!source.transport?.complete && index >= segmentCountFor(source.duration, settings.transcode.segmentSeconds)) {
+      return reply.code(404).send({ error: 'Segment out of range' });
+    }
 
-    const source: TranscodeSource = {
-      id: row.id,
-      path: row.path,
-      duration: row.duration,
-      width: row.width,
-      height: row.height,
-    };
-
-    const release = holdRendition(row.id, rend.id);
+    const release = holdRendition(source.id, rend.id);
     let streaming = false;
     const controller = new AbortController();
     const abort = () => controller.abort();
@@ -149,7 +164,7 @@ export function registerStreamRoutes(app: FastifyInstance): void {
       if (controller.signal.aborted) return reply;
       reply.header('Content-Type', 'video/mp2t');
       reply.header('Content-Length', String(stat.size));
-      reply.header('Cache-Control', 'private, max-age=86400');
+      reply.header('Cache-Control', source.transport ? 'private, no-cache' : 'private, max-age=86400');
       const stream = fs.createReadStream(file);
       stream.once('close', release);
       streaming = true;
@@ -173,7 +188,7 @@ export function registerStreamRoutes(app: FastifyInstance): void {
     const row = getVideo(request.user!, String(id));
     if (!row) return reply.code(404).send({ error: 'Video not found' });
     if (!row.duration) return reply.code(409).send({ error: 'Video duration is unknown' });
-    const rend = findRendition(String(rendition));
+    const rend = streamRendition(String(rendition), isTransportStream(row), settingsFor(request.user!.id).playback.maxQuality);
     if (!rend) return reply.code(404).send({ error: 'Unknown quality' });
     const time = Number(body.time);
     if (!Number.isFinite(time) || time < 0 || time >= row.duration) {
@@ -182,7 +197,9 @@ export function registerStreamRoutes(app: FastifyInstance): void {
 
     const index = Math.floor(time / getSettings().transcode.segmentSeconds);
     void warmSegments(
-      { id: row.id, path: row.path, duration: row.duration, width: row.width, height: row.height },
+      isTransportStream(row)
+        ? await transportSource(row, rend.id, getSettings().transcode.segmentSeconds)
+        : { id: row.id, path: row.path, duration: row.duration, width: row.width, height: row.height },
       rend,
       index,
     ).catch((err) => request.log.warn(`warming ${row.id}/${rend.id} failed: ${err?.message ?? err}`));
@@ -194,10 +211,12 @@ export function registerStreamRoutes(app: FastifyInstance): void {
     const { id, rendition } = request.params;
     const row = getVideo(request.user!, String(id));
     if (!row) return reply.code(404).send({ error: 'Video not found' });
-    const rend = findRendition(String(rendition));
+    const rend = streamRendition(String(rendition), isTransportStream(row), settingsFor(request.user!.id).playback.maxQuality);
     if (!rend) return reply.code(404).send({ error: 'Unknown quality' });
     reply.header('Cache-Control', 'no-store');
-    return encodeStatus(row.id, rend.id);
+    const cacheId = isTransportStream(row)
+      ? (await transportSource(row, rend.id, getSettings().transcode.segmentSeconds)).id : row.id;
+    return encodeStatus(cacheId, rend.id);
   });
 
   // ---- sidecar subtitles, always served as WebVTT --------------------------

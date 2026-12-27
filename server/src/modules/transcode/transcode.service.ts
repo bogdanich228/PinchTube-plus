@@ -1,3 +1,4 @@
+export { transportSource } from './transport-stream.js';
 import { shutdownTranscoder as shutdownJobs } from './job-manager.js';
 import { stopReaper } from './reaper.js';
 
@@ -5,6 +6,7 @@ export {
   accelFor,
   activeJobs,
   encodeStatus,
+  ensurePlaylist,
   ensureSegment,
   holdRendition,
   markHardwareFailed,

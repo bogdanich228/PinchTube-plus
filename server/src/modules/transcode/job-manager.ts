@@ -1,3 +1,4 @@
+import { renameSync } from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 import { spawn, type ChildProcess } from 'node:child_process';
@@ -32,7 +33,7 @@ export function setTranscodeLogger(logger: TranscodeLogger): void {
 }
 
 export function accelFor(videoId: string, rendition: Rendition): Accel | null {
-  return isAudioOnly(rendition) || hwBlocklist.has(videoId) ? null : chosenAccel();
+  return rendition.id === 'original' || rendition.id === 'original-safe' || isAudioOnly(rendition) || hwBlocklist.has(videoId) ? null : chosenAccel();
 }
 
 export function markHardwareFailed(videoId: string): void {
@@ -142,7 +143,7 @@ async function startJob(source: TranscodeSource, rendition: Rendition, startSegm
   try {
     await fsp.mkdir(dir, { recursive: true });
     await enforceJobLimit();
-    const accel = accelFor(source.id, rendition);
+    const accel = source.transport?.complete ? null : accelFor(source.id, rendition);
     const plan: TranscodeJobPlan = {
       key, videoId: source.id, renditionId: rendition.id, dir, startSegment,
       usedHw: accel !== null, encoder: accel ? accel.kind : 'software', source, rendition, segmentSeconds,
@@ -164,6 +165,13 @@ async function startJob(source: TranscodeSource, rendition: Rendition, startSegm
       job.exited = true;
       job.exitCode = code;
       if (jobs.get(key) === job) jobs.delete(key);
+      if (source.transport?.complete && !job.killed && code === 0) {
+        try {
+          renameSync(path.join(dir, 'ffmpeg.m3u8'), path.join(dir, 'ready.m3u8'));
+        } catch (error) {
+          log.warn(`transcode: cannot publish ${key}: ${error}`);
+        }
+      }
       const producedNothing = currentHead(dir, startSegment) < startSegment;
       if (!job.killed && code !== 0) {
         log.warn(`transcode: ${key} exited with code ${code}: ${job.stderr.trim().split('\n').pop() ?? ''}`);
@@ -188,12 +196,48 @@ async function startJob(source: TranscodeSource, rendition: Rendition, startSegm
   }
 }
 
+// Publish only completed VOD playlists. A cancelled remux may leave valid
+// individual files but its segment boundaries are not yet known to the player.
+export async function ensurePlaylist(source: TranscodeSource, rendition: Rendition, signal?: AbortSignal): Promise<string> {
+  const key = `${source.id}/${rendition.id}`;
+  const file = path.join(renditionDir(source.id, rendition.id), 'ready.m3u8');
+  const release = holdRendition(source.id, rendition.id);
+  addSegmentWaiter(key);
+  try {
+    const job = await oneAtATime(async () => {
+      throwIfAborted(signal);
+      try { await fsp.access(file); return null; } catch { /* cold cache */ }
+      return jobs.get(key) ?? startJob(source, rendition, 0, getSettings().transcode.segmentSeconds);
+    });
+    while (job && !job.exited && !job.killed) {
+      job.lastAccess = Date.now();
+      await delay(250, signal);
+    }
+    const playlist = await fsp.readFile(file, 'utf8');
+    if (!playlist.includes('#EXTINF:') || !playlist.includes('#EXT-X-ENDLIST')) throw new Error('Incomplete TS playlist');
+    return playlist;
+  } finally {
+    removeSegmentWaiter(key);
+    release();
+  }
+}
+
 export async function ensureSegment(source: TranscodeSource, rendition: Rendition, index: number, signal?: AbortSignal): Promise<string> {
   throwIfAborted(signal);
   const segmentSeconds = getSettings().transcode.segmentSeconds;
   const key = `${source.id}/${rendition.id}`;
   const dir = renditionDir(source.id, rendition.id);
   const file = segmentPath(dir, index);
+  if (source.transport?.complete) {
+    try {
+      await fsp.access(path.join(dir, 'ready.m3u8'));
+    } catch {
+      // The cache may have been evicted while playback was paused.
+      await ensurePlaylist(source, rendition, signal);
+    }
+    await fsp.access(file);
+    return file;
+  }
   if (segmentReady(dir, index)) {
     const live = jobs.get(key);
     if (live) live.lastAccess = Date.now();
@@ -250,6 +294,7 @@ function stopWarmers(): void {
 
 export async function warmSegments(source: TranscodeSource, rendition: Rendition, index: number): Promise<void> {
   const segmentSeconds = getSettings().transcode.segmentSeconds;
+  if (source.transport?.complete) return;
   const total = segmentCount(source.duration, segmentSeconds);
   if (index < 0 || index >= total) return;
   const last = Math.min(total - 1, index + WARM_SEGMENTS - 1);

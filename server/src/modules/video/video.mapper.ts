@@ -1,3 +1,4 @@
+import { isTransportStream } from '../../media/renditions.js';
 import type { SubtitleTrack, VideoDto, VideoRow, Viewer } from './video.types.js';
 import { getSettings } from '../settings/settings.service.js';
 
@@ -41,7 +42,7 @@ export function mapVideo(row: VideoRow, viewer?: Viewer): VideoDto {
   const showPath = viewer?.isAdmin === true;
   return {
     id: row.id, title: row.title, plot: row.plot, aired: row.aired, addedAt: row.added_at, duration: row.duration,
-    width: row.width, height: row.height, vcodec: row.vcodec, acodec: row.acodec, container: row.container,
+    width: row.width, height: row.height, vcodec: row.vcodec, acodec: row.acodec, container: row.container ?? (isTransportStream(row) ? 'mpegts' : null),
     size: row.size, season: row.season, path: showPath ? row.path : '', relPath: showPath ? row.rel_path : '',
     channelId: row.channel_id, channelTitle: row.channel_title ?? '', hasThumb: Boolean(row.thumb) || Boolean(row.duration),
     subtitles: parseSubtitles(row.subtitles).map(({ index, lang, label }) => ({ index, lang, label })),

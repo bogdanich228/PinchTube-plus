@@ -114,3 +114,15 @@ export function outputSize(
   if (sourceHeight > sourceWidth) return { width: size, height: even((sourceHeight * size) / sourceWidth) };
   return { width: even((sourceWidth * size) / sourceHeight), height: size };
 }
+
+export function isTransportStream(row: { container: string | null; path: string }): boolean {
+  return row.container ? /^(mpegts|mpegtsraw)$/i.test(row.container) : /\.(ts|mts|m2ts|m2t|mpegts|trp)$/i.test(row.path);
+}
+
+// Source-sized HLS variants are private to TS playback, never part of ABR.
+export function streamRendition(id: string, transport: boolean, maxQuality: string): Rendition | undefined {
+  if (transport && allowOriginal(maxQuality) && (id === 'original' || id === 'original-safe')) {
+    return { ...LADDER[0], id, label: id };
+  }
+  return findRendition(id);
+}

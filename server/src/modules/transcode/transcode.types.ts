@@ -5,6 +5,7 @@ export interface TranscodeSource {
   id: string;
   path: string;
   duration: number;
+  transport?: { complete: boolean; copyVideo: boolean; copyAudio: boolean };
   width: number | null;
   height: number | null;
 }

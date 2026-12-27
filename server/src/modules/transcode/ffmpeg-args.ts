@@ -15,9 +15,15 @@ export function buildFfmpegArgs(job: TranscodeJobPlan, accel: Accel | null, seco
   const gop = Math.max(1, Math.round(segmentSeconds * 30));
   const args: string[] = ['-hide_banner', '-loglevel', 'error', '-nostdin'];
 
+  if (source.transport) {
+    // Let the TS demuxer unwrap PTS and correct discontinuities before muxing.
+    args.push('-fflags', '+genpts', '-dts_delta_threshold', '1', '-analyzeduration', '20000000', '-probesize', '20000000');
+    args.push('-f', 'mpegts');
+  }
   if (isAudioOnly(rendition)) {
     if (start > 0) args.push('-ss', String(start));
     args.push('-i', source.path, '-map', '0:a:0', '-vn', '-sn', '-dn');
+    if (source.transport) args.push('-af', 'aresample=async=1000');
     args.push('-c:a', 'aac', '-b:a', `${rendition.audioBitrate}k`, '-ac', '2', '-ar', '48000');
     if (start > 0) args.push('-output_ts_offset', String(start));
     args.push('-muxdelay', '0', '-muxpreload', '0', ...muxer);
@@ -27,9 +33,24 @@ export function buildFfmpegArgs(job: TranscodeJobPlan, accel: Accel | null, seco
   args.push(...hwDecodeArgs(accel));
   if (start > 0) args.push('-ss', String(start));
   args.push('-i', source.path, '-map', '0:v:0', '-map', '0:a:0?', '-sn', '-dn');
-  args.push(...videoEncodeArgs(source, rendition, accel));
-  args.push('-force_key_frames', `expr:gte(t,n_forced*${segmentSeconds})`, '-g', String(gop), '-keyint_min', String(gop));
-  args.push('-c:a', 'aac', '-b:a', `${rendition.audioBitrate}k`, '-ac', '2', '-ar', '48000');
+  const original = rendition.id === 'original' || rendition.id === 'original-safe';
+  if (source.transport?.copyVideo) {
+    args.push('-c:v', 'copy');
+  } else {
+    if (original) {
+      args.push('-vf', 'pad=ceil(iw/2)*2:ceil(ih/2)*2', '-c:v', 'libx264', '-preset', getSettings().transcode.preset || 'veryfast',
+        '-crf', '16', '-pix_fmt', 'yuv420p', '-sc_threshold', '0');
+    } else {
+      args.push(...videoEncodeArgs(source, rendition, accel));
+    }
+    args.push('-force_key_frames', `expr:gte(t,n_forced*${segmentSeconds})`, '-g', String(gop), '-keyint_min', String(gop));
+  }
+  if (source.transport?.copyAudio) {
+    args.push('-c:a', 'copy');
+  } else {
+    if (source.transport) args.push('-af', 'aresample=async=1000');
+    args.push('-c:a', 'aac', '-b:a', `${rendition.audioBitrate}k`, '-ac', '2', '-ar', '48000');
+  }
   if (start > 0) args.push('-output_ts_offset', String(start));
   args.push('-muxdelay', '0', '-muxpreload', '0', ...muxer);
   return args;

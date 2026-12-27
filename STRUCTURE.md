@@ -52,7 +52,7 @@ Unqualified filenames in a table cell share the preceding file's directory.
 | Media metadata | S `library/ffprobe.ts`, `nfo.ts`, `chapters.ts` |
 | Anonymous video diagnostics | S `routes/library.ts`, `library/ffprobe.ts`; W `shared/diagnostics/playback.ts`, `features/library/VideoCard.tsx` |
 | Images/thumbnails | S `routes/images.ts`, `media/images.ts`, `media/poster.ts`, `modules/video/preview-generation.service.ts`; W `features/settings/ChannelRowsEditor.tsx`, `features/settings/usePreviewGeneration.ts` |
-| Transcoding/HLS/cache | S `modules/transcode/`, `media/hls.ts`, `cache.ts`, `hwaccel.ts`, `renditions.ts` |
+| Transcoding/HLS/cache | S `modules/transcode/` (MPEG-TS `transport-stream.ts`), `media/hls.ts`, `cache.ts`, `hwaccel.ts`, `renditions.ts` |
 | Settings schema/defaults | S `modules/settings/settings.schema.ts`, `settings.defaults.ts`, `settings.types.ts` |
 | Localization | W `shared/i18n/messages.ts`, `locales.ts`, `index.tsx` |
 | Styles | W `styles/app.css` (entry), `shorts.css`, `watch.css`, `library.css`, `settings.css`, `layout-*.css`, `player-*.css`, `tokens.css` |
