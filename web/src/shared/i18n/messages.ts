@@ -187,6 +187,7 @@ export const en = {
   'settings.sections.hint': 'Choose which optional sections appear in navigation.',
   'settings.sections.channelsHint': 'Authors are shown as channels in PinchTube.',
   'settings.sections.reset': 'Reset sections',
+  'catalog.home.exhausted': 'No more unwatched videos.', 'catalog.home.retry': 'Couldn’t load the feed. Try again',
   'catalog.home.empty.title': 'Nothing here yet',
   'catalog.home.empty.message': 'No videos were found in your media folder. Check the folder path and run a scan.',
   'catalog.home.openSettings': 'Open settings',

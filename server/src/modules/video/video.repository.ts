@@ -17,6 +17,28 @@ const SELECT_BASE = `
 
 export const UNWATCHED = 'COALESCE(p.watched, 0) = 0';
 
+// A stable shuffle per visit. The id breaks hash ties and keeps the cursor
+// valid even if the last video was watched or removed between requests.
+db.function('home_rank', { deterministic: true }, (seed, id) => {
+  const key = String(id);
+  let hash = Number(seed);
+  for (let i = 0; i < key.length; i++) {
+    hash = Math.imul(hash ^ key.charCodeAt(i), 16777619);
+  }
+  hash = Math.imul(hash ^ (hash >>> 16), 0x85ebca6b);
+  hash = Math.imul(hash ^ (hash >>> 13), 0xc2b2ae35);
+  return ((hash ^ (hash >>> 16)) >>> 0).toString(16).padStart(8, '0') + key;
+});
+
+export function homeRows(scope: string, format: string, params: Record<string, unknown>, limit: number) {
+  return queryVideoRows(
+    `WHERE ${scope} AND ${UNWATCHED} AND ${format}
+      AND v.channel_id NOT IN (SELECT value FROM json_each(@hidden))
+      AND (@after = '' OR home_rank(@seed, v.id) > home_rank(@seed, @after))`,
+    params, 'home_rank(@seed, v.id)', limit, 0,
+  );
+}
+
 export function channelIndexRows(values: { viewerId: number; channelId: string }, scope: string, hideWatched: boolean) {
   return db.prepare(`
     SELECT v.path, v.size,

@@ -21,7 +21,7 @@ Frontend paths in this table are relative to `web/src/features/`; backend paths 
 
 | Feature | Frontend | Backend |
 |---|---|---|
-| Home | `library/Home.tsx`, `VideoRail.tsx` | `modules/video/`, `routes/library.ts` |
+| Home | `library/Home.tsx`, W `styles/library.css` | `modules/video/`, `routes/library.ts` |
 | Catalog/search/filter | `library/Videos.tsx`, `VideoBrowser.tsx` | `modules/video/`, `routes/library.ts` |
 | Video cards | `library/VideoCard.tsx` | `modules/video/video.mapper.ts` |
 | Metadata editing | `library/VideoMetadataDialog.tsx`, `watch/components/WatchVideoDetails.tsx` | `modules/video/video-metadata.service.ts` |

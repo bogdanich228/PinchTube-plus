@@ -30,6 +30,7 @@ import {
   tagsForVideo,
   continueWatching,
   getVideo,
+  homeFeed,
   isExcludedVideo,
   mapVideo,
   queryVideos,
@@ -129,6 +130,15 @@ function orderChannelRows(
 }
 
 export function registerLibraryRoutes(app: FastifyInstance): void {
+  // Empty cursor starts a format, omitted cursor skips an exhausted format.
+  app.get<{ Querystring: { seed: string; regular?: string; shorts?: string } }>('/api/home/feed', async (request, reply) => {
+    const { seed, regular, shorts } = request.query;
+    if (!/^\d{1,10}$/.test(seed) || [regular, shorts].some(value => value !== undefined && typeof value !== 'string')) {
+      return reply.code(400).send({ error: 'Invalid feed parameters' });
+    }
+    return homeFeed(request.user!, Number(seed), regular, shorts);
+  });
+
   // The home page: each enabled row in the user's chosen order. "Channels"
   // expands into one row per channel, pinned ones first.
   app.get('/api/home', async (request) => {

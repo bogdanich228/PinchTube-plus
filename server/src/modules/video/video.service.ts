@@ -45,6 +45,34 @@ export function channelIndex(viewer: Viewer, channelId: string) {
   return repository.channelIndexRows({ viewerId: viewer.id, channelId }, channelScope(viewer), settingsFor(viewer.id).ui.hideWatched);
 }
 
+function formatFilter(short: boolean, params: Record<string, unknown>): string {
+  const shorts = getSettings().shorts;
+  params.autoVertical = shorts.autoClassifyVertical ? 1 : 0;
+  params.autoDuration = shorts.autoClassifyDuration ? 1 : 0;
+  params.maxShortDuration = shorts.maxDurationSeconds;
+  return short
+    ? "(v.short_mode = 'short' OR (v.short_mode = 'auto' AND ((@autoVertical = 1 AND v.width IS NOT NULL AND v.height IS NOT NULL AND v.height > v.width) OR (@autoDuration = 1 AND v.duration IS NOT NULL AND v.duration > 0 AND v.duration <= @maxShortDuration))))"
+    : "(v.short_mode = 'regular' OR (v.short_mode = 'auto' AND NOT ((@autoVertical = 1 AND v.width IS NOT NULL AND v.height IS NOT NULL AND v.height > v.width) OR (@autoDuration = 1 AND v.duration IS NOT NULL AND v.duration > 0 AND v.duration <= @maxShortDuration))))";
+}
+
+export function homeFeed(viewer: Viewer, seed: number, regular?: string, shorts?: string) {
+  const settings = settingsFor(viewer.id);
+  const hidden = JSON.stringify(settings.home.channelRows.filter(row => !row.enabled).map(row => row.id));
+  const scope = channelScope(viewer);
+
+  function page(short: boolean, after: string | undefined, limit: number) {
+    if (after === undefined || (short && !settings.appearance.visibleSections.shorts)) {
+      return { items: [], next: null };
+    }
+    const params = { viewerId: viewer.id, hidden, seed, after };
+    const rows = repository.homeRows(scope, formatFilter(short, params), params, limit + 1);
+    const items = rows.slice(0, limit).map(row => mapVideo(row, viewer));
+    return { items, next: rows.length > limit ? rows[limit - 1].id : null };
+  }
+
+  return { regular: page(false, regular, 12), shorts: page(true, shorts, 15) };
+}
+
 export function queryVideos(viewer: Viewer, options: QueryOptions): { items: VideoDto[]; total: number } {
   const where: string[] = [channelScope(viewer)];
   const params: Record<string, unknown> = { viewerId: viewer.id };
@@ -62,19 +90,7 @@ export function queryVideos(viewer: Viewer, options: QueryOptions): { items: Vid
   if (options.watched === 'watched') where.push('COALESCE(p.watched, 0) = 1');
   if (options.watched === 'unwatched') where.push(repository.UNWATCHED);
   if (options.history) where.push('p.updated_at IS NOT NULL');
-  if (options.shorts) {
-    where.push("(v.short_mode = 'short' OR (v.short_mode = 'auto' AND ((@autoVertical = 1 AND v.width IS NOT NULL AND v.height IS NOT NULL AND v.height > v.width) OR (@autoDuration = 1 AND v.duration IS NOT NULL AND v.duration > 0 AND v.duration <= @maxShortDuration))))");
-    const shorts = getSettings().shorts;
-    params.autoVertical = shorts.autoClassifyVertical ? 1 : 0;
-    params.autoDuration = shorts.autoClassifyDuration ? 1 : 0;
-    params.maxShortDuration = shorts.maxDurationSeconds;
-  } else if (options.shorts === false) {
-    where.push("(v.short_mode = 'regular' OR (v.short_mode = 'auto' AND NOT ((@autoVertical = 1 AND v.width IS NOT NULL AND v.height IS NOT NULL AND v.height > v.width) OR (@autoDuration = 1 AND v.duration IS NOT NULL AND v.duration > 0 AND v.duration <= @maxShortDuration))))");
-    const shorts = getSettings().shorts;
-    params.autoVertical = shorts.autoClassifyVertical ? 1 : 0;
-    params.autoDuration = shorts.autoClassifyDuration ? 1 : 0;
-    params.maxShortDuration = shorts.maxDurationSeconds;
-  }
+  if (typeof options.shorts === 'boolean') where.push(formatFilter(options.shorts, params));
   const whereSql = `WHERE ${where.join(' AND ')}`;
   const limit = Math.min(200, Math.max(1, options.limit ?? settingsFor(viewer.id).ui.pageSize));
   const offset = Math.max(0, options.offset ?? 0);

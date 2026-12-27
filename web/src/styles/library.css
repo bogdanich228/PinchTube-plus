@@ -17,6 +17,23 @@
 .diagnostics-report { width: 100%; min-height: 300px; resize: vertical; box-sizing: border-box; font: 12px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace; }
 .dialog-actions { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
 
+.home-feed { display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px; }
+.home-videos { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+.home-feed .shorts-group { min-width: 0; }
+.home-feed .shorts-group h2 { display: flex; align-items: center; gap: 10px; }
+.home-feed .shorts-group h2 svg { width: 24px; height: 24px; color: var(--accent); }
+@media (min-width: 900px) {
+  .home-feed .shorts-rail {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    overflow: visible;
+    padding-bottom: 0;
+  }
+}
+@media (max-width: 899px) {
+  .home-videos { grid-template-columns: minmax(0, 1fr); gap: 24px; }
+}
+
 .shorts-group h2 { margin: 0 0 12px; font-size: 1.2rem; }
 .shorts-grid, .shorts-rail { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(140px, 180px); grid-template-rows: 1fr; gap: 14px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: thin; }
 .shorts-grid { grid-auto-flow: initial; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); overflow: visible; }
