@@ -39,6 +39,16 @@ export function homeRows(scope: string, format: string, params: Record<string, u
   );
 }
 
+export function cycleRows(scope: string, format: string, params: Record<string, unknown>, limit: number) {
+  return queryVideoRows(
+    `WHERE ${scope} AND ${format}
+      AND (@hideWatched = 0 OR ${UNWATCHED})
+      AND v.channel_id NOT IN (SELECT value FROM json_each(@hidden))
+      AND v.id NOT IN (SELECT value FROM json_each(@seen))`,
+    params, 'COALESCE(p.watched, 0), RANDOM()', limit, 0,
+  );
+}
+
 export function channelIndexRows(values: { viewerId: number; channelId: string }, scope: string, hideWatched: boolean) {
   return db.prepare(`
     SELECT v.path, v.size,

@@ -39,6 +39,7 @@ export function AppRouter() {
       <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/videos" element={<Videos />} />
+        <Route path="/shorts/catalog" element={<VisibleSection section="shorts"><Videos shorts /></VisibleSection>} />
         <Route path="/shorts" element={<VisibleSection section="shorts"><Shorts /></VisibleSection>} />
         <Route path="/history" element={<History />} />
         <Route path="/channels" element={<VisibleSection section="channels"><Channels /></VisibleSection>} />

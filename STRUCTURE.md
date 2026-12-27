@@ -22,10 +22,10 @@ Frontend paths in this table are relative to `web/src/features/`; backend paths 
 | Feature | Frontend | Backend |
 |---|---|---|
 | Home | `library/Home.tsx`, W `styles/library.css` | `modules/video/`, `routes/library.ts` |
-| Catalog/search/filter | `library/Videos.tsx`, `VideoBrowser.tsx` | `modules/video/`, `routes/library.ts` |
+| Regular and Shorts catalogs/search/filter | `library/Videos.tsx`, `VideoBrowser.tsx` | `modules/video/`, `routes/library.ts` |
 | Video cards | `library/VideoCard.tsx` | `modules/video/video.mapper.ts` |
 | Metadata editing | `library/VideoMetadataDialog.tsx`, `watch/components/WatchVideoDetails.tsx` | `modules/video/video-metadata.service.ts` |
-| Shorts feed | `shorts/Shorts.tsx` | `modules/video/`, `routes/library.ts` |
+| Shorts player/feed | `shorts/Shorts.tsx` | `modules/video/`, `routes/library.ts` |
 | Shorts classification | `settings/ShortsSettings.tsx` | `modules/video/video.mapper.ts`, `video.service.ts`, `modules/settings/` |
 | Watch page/recommendations | `watch/Watch.tsx`, `watch/components/WatchSidebar.tsx`, `watch/hooks/` | `modules/video/`, `routes/library.ts` |
 | Player/controls | `player/Player.tsx`, `player/components/`, `player/hooks/` | `routes/stream.ts`, `media/`, `modules/transcode/` |

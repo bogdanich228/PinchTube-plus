@@ -1,5 +1,5 @@
 /*
- * Videos.tsx — the "All videos" page (/videos) and search results (/search?q=…).
+ * Videos.tsx — the regular and Shorts catalogs and search results (/search?q=…).
  *
  * Both are a heading over VideoBrowser.tsx, which does the
  * sorting, filtering and paging. The search box itself is in the header
@@ -11,16 +11,16 @@ import { VideoBrowser } from '../library/VideoBrowser';
 import { useI18n } from '../../shared/i18n';
 import { useVisibleSections } from '../auth/useVisibleSections';
 
-/** Every video in the library the user may see. */
-export function Videos() {
+/** Separate catalogs share sorting, filtering and pagination. */
+export function Videos({ shorts = false }: { shorts?: boolean }) {
   const { t } = useI18n();
   const { producers } = useVisibleSections();
   const [params] = useSearchParams();
   const producerId = producers ? params.get('producer') ?? undefined : undefined;
   return (
     <div>
-      <h1 className="page-title">{t('catalog.videos.title')}</h1>
-      <VideoBrowser producerId={producerId} emptyMessage={t('catalog.browser.empty.filters')} />
+      <h1 className="page-title">{t(shorts ? 'shorts.title' : 'catalog.videos.title')}</h1>
+      <VideoBrowser key={String(shorts)} shorts={shorts} producerId={producerId} emptyMessage={t('catalog.browser.empty.filters')} />
     </div>
   );
 }

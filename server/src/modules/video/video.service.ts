@@ -73,6 +73,32 @@ export function homeFeed(viewer: Viewer, seed: number, regular?: string, shorts?
   return { regular: page(false, regular, 12), shorts: page(true, shorts, 15) };
 }
 
+export function cycleFeed(viewer: Viewer, regular: string[], shorts: string[], player: boolean) {
+  const settings = settingsFor(viewer.id);
+  const hidden = JSON.stringify(settings.home.channelRows.filter(row => !row.enabled).map(row => row.id));
+  const scope = channelScope(viewer);
+
+  function page(short: boolean, seen: string[], limit: number) {
+    const items: VideoDto[] = [];
+    const params = { viewerId: viewer.id, hidden, hideWatched: Number(settings.ui.hideWatched) };
+    const format = formatFilter(short, params);
+    while (items.length < limit) {
+      const remaining = limit - items.length;
+      const rows = repository.cycleRows(scope, format, { ...params, seen: JSON.stringify(seen) }, remaining);
+      if (!rows.length && !seen.length) break;
+      items.push(...rows.map(row => mapVideo(row, viewer)));
+      // Only reset after the query has exhausted all eligible IDs in this cycle.
+      seen = rows.length < remaining ? [] : seen.concat(rows.map(row => row.id));
+    }
+    return { items, seen };
+  }
+
+  return {
+    regular: page(false, regular, player ? 0 : 12),
+    shorts: page(true, shorts, settings.appearance.visibleSections.shorts ? (player ? 1 : 15) : 0),
+  };
+}
+
 export function queryVideos(viewer: Viewer, options: QueryOptions): { items: VideoDto[]; total: number } {
   const where: string[] = [channelScope(viewer)];
   const params: Record<string, unknown> = { viewerId: viewer.id };

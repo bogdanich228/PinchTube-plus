@@ -30,6 +30,7 @@ interface Props {
   untagged?: boolean;
   withoutActors?: boolean;
   withoutProducers?: boolean;
+  shorts?: boolean;
   history?: boolean;
   search?: string;
   showChannel?: boolean;
@@ -45,6 +46,7 @@ export function VideoBrowser({
   untagged = false,
   withoutActors = false,
   withoutProducers = false,
+  shorts,
   history = false,
   search,
   showChannel = true,
@@ -91,6 +93,7 @@ export function VideoBrowser({
     if (untagged) query.set('untagged', '1');
     if (withoutActors) query.set('withoutActors', '1');
     if (withoutProducers) query.set('withoutProducers', '1');
+    if (shorts !== undefined) query.set('shorts', shorts ? '1' : '0');
     if (history) query.set('history', '1');
     if (search) query.set('q', search);
 
@@ -108,7 +111,7 @@ export function VideoBrowser({
     return () => {
       cancelled = true;
     };
-  }, [channelId, actorId, producerId, tagId, untagged, withoutActors, withoutProducers, search, history, sort, page, watched, shortsSettings?.autoClassifyVertical, shortsSettings?.autoClassifyDuration, shortsSettings?.maxDurationSeconds]);
+  }, [channelId, actorId, producerId, tagId, untagged, withoutActors, withoutProducers, search, history, shorts, sort, page, watched, shortsSettings?.autoClassifyVertical, shortsSettings?.autoClassifyDuration, shortsSettings?.maxDurationSeconds]);
 
   const lastPage = Math.max(1, Math.ceil(total / pageSize));
   const watchedLabels: Record<string, string> = {
@@ -167,7 +170,7 @@ export function VideoBrowser({
       ) : items.length === 0 ? (
         <EmptyState title={emptyTitle ?? t('catalog.browser.empty.title')} message={emptyMessage} />
       ) : (
-        <>{shortsVisible && items.some((video) => video.isShort) ? <section className="shorts-group"><h2>{t('shorts.title')}</h2><div className="shorts-grid">{items.filter((video) => video.isShort).map((video) => <ShortsCard key={video.id} video={video} />)}</div></section> : null}
+        <>{shortsVisible && items.some((video) => video.isShort) ? <section className="shorts-group">{!shorts && <h2>{t('shorts.title')}</h2>}<div className="shorts-grid">{items.filter((video) => video.isShort).map((video) => <ShortsCard key={video.id} video={video} />)}</div></section> : null}
         {items.some((video) => !video.isShort || !shortsVisible) ? <div className="grid">
           {items.filter((video) => !shortsVisible || !video.isShort).map((video) => (
             <VideoCard key={video.id} video={video} showChannel={showChannel} />

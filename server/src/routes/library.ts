@@ -30,6 +30,7 @@ import {
   tagsForVideo,
   continueWatching,
   getVideo,
+  cycleFeed,
   homeFeed,
   isExcludedVideo,
   mapVideo,
@@ -137,6 +138,15 @@ export function registerLibraryRoutes(app: FastifyInstance): void {
       return reply.code(400).send({ error: 'Invalid feed parameters' });
     }
     return homeFeed(request.user!, Number(seed), regular, shorts);
+  });
+
+  app.post<{ Body: { regular?: string[]; shorts: string[]; player?: boolean } }>('/api/home/feed', async (request, reply) => {
+    const { regular = [], shorts, player = false } = request.body ?? {};
+    const validIds = (ids: unknown) => Array.isArray(ids) && ids.every(id => typeof id === 'string');
+    if (!validIds(regular) || !validIds(shorts) || typeof player !== 'boolean') {
+      return reply.code(400).send({ error: 'Invalid feed parameters' });
+    }
+    return cycleFeed(request.user!, regular, shorts, player);
   });
 
   // The home page: each enabled row in the user's chosen order. "Channels"

@@ -58,7 +58,7 @@ const NAV = [
   { to: '/', label: 'nav.home', Icon: IconHome, end: true, tab: null },
   { to: '/history', label: 'nav.watchHistory', Icon: IconHistory, end: false, tab: null },
   { to: '/videos', label: 'nav.allVideos', Icon: IconGrid, end: false, tab: null },
-  { to: '/shorts', label: 'nav.shorts', Icon: IconFilm, end: false, tab: null, section: 'shorts' as OptionalSection },
+  { to: '/shorts/catalog', label: 'nav.shorts', Icon: IconFilm, end: false, tab: null, section: 'shorts' as OptionalSection },
   { to: '/channels', label: 'nav.channels', Icon: IconChannels, end: false, tab: null, section: 'channels' as OptionalSection },
   { to: '/queue', label: 'account.queue', Icon: IconQueue, end: false, tab: null },
   { to: '/playlists', label: 'nav.playlists', Icon: IconPlaylist, end: false, tab: null },
