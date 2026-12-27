@@ -97,3 +97,9 @@ export interface ThumbnailSourceRow { thumb: string | null; channel_id: string; 
 export function thumbnailSource(videoId: string): ThumbnailSourceRow | undefined {
   return db.prepare('SELECT thumb, channel_id, path, duration, mtime FROM videos WHERE id = ?').get(videoId) as ThumbnailSourceRow | undefined;
 }
+
+export function posterCandidates(channelId: string | null): { id: string }[] {
+  const sql = "SELECT id FROM videos WHERE (thumb IS NULL OR thumb = '')";
+  if (channelId === null) return db.prepare(sql).all() as { id: string }[];
+  return db.prepare(sql + ' AND channel_id = ?').all(channelId) as { id: string }[];
+}

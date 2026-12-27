@@ -11,7 +11,7 @@ import { currentSetupCode, pruneSessions } from '../auth.js';
 import { applyLibrarySettings, setLibraryLogger, shutdownLibrary, triggerScan } from '../library/manager.js';
 import { setFfprobeLogger } from '../library/ffprobe.js';
 import { needsFullRescan } from '../modules/library/scanner/scan-runner.js';
-import { checkCacheFormat } from '../media/cache.js';
+import { clearTranscodeCache } from '../media/cache.js';
 import { setDownloadLogger, shutdownDownloads } from '../media/downloads.js';
 import { detectHardware, hardwareStatus } from '../media/hwaccel.js';
 import { setTranscodeLogger, shutdownTranscoder, startReaper } from '../modules/transcode/transcode.service.js';
@@ -48,7 +48,7 @@ export async function startBackgroundServices(app: FastifyInstance): Promise<voi
   if (caps.error) app.log.warn(caps.error);
   app.log.info(`Transcoding: ${hardwareStatus()}`);
 
-  if (await checkCacheFormat()) app.log.info('Cleared transcodes made by an older version');
+  await clearTranscodeCache();
   startReaper();
   applyLibrarySettings();
 

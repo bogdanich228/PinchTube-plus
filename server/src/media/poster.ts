@@ -14,7 +14,7 @@ import { execFile } from 'node:child_process';
 import { config, paths } from '../config.js';
 
 /** One queued or running ffmpeg run per video version. */
-const inflight = new Set<string>();
+const inflight = new Map<string, Promise<void>>();
 const failed = new Set<string>();
 const queue: (() => void)[] = [];
 const MAX_CONCURRENT_POSTERS = 2;
@@ -34,14 +34,16 @@ function runNext(): void {
   }
 }
 
-function enqueue(task: () => Promise<void>): void {
-  queue.push(() => {
-    void task().finally(() => {
-      active -= 1;
-      runNext();
+function enqueue(task: () => Promise<void>): Promise<void> {
+  return new Promise((resolve, reject) => {
+    queue.push(() => {
+      void task().then(resolve, reject).finally(() => {
+        active -= 1;
+        runNext();
+      });
     });
+    runNext();
   });
-  runNext();
 }
 
 /** Runs ffmpeg, giving up after 45 seconds. */
@@ -61,6 +63,7 @@ export async function posterStateForVideo(
   videoPath: string,
   duration: number | null,
   mtime: number | null,
+  waitForFrame = false,
 ): Promise<PosterState> {
   // The file's modification time is in the name, so a replaced video gets a new frame.
   const target = path.join(paths.imageCache, `frame-${videoId}-${mtime ?? 0}.jpg`);
@@ -77,37 +80,40 @@ export async function posterStateForVideo(
   if (failed.has(target)) return { state: 'failed' };
 
   // Being made (or waiting for a queue slot) for another request? Do not add it twice.
-  if (inflight.has(target)) return { state: 'pending' };
+  let completion = inflight.get(target);
+  if (!completion) {
+    completion = enqueue(async () => {
+      // A quarter of the way in avoids intros and black opening frames.
+      const seek =
+        duration && duration > 40 ? Math.min(duration * 0.25, 300) : Math.max(1, (duration ?? 12) / 3);
+      const tmp = `${target}.${process.pid}.tmp.jpg`;
 
-  inflight.add(target);
-  enqueue(async () => {
-    // A quarter of the way in avoids intros and black opening frames.
-    const seek =
-      duration && duration > 40 ? Math.min(duration * 0.25, 300) : Math.max(1, (duration ?? 12) / 3);
-    const tmp = `${target}.${process.pid}.tmp.jpg`;
-
-    // Written to a temporary name and renamed, so a half-written file is never served.
-    try {
-      await run([
-        '-hide_banner',
-        '-loglevel', 'error',
-        '-nostdin',
-        '-ss', String(Math.round(seek)),
-        '-i', videoPath,
-        '-frames:v', '1',
-        '-vf', "scale='min(960,iw)':-2",
-        '-q:v', '4',
-        '-y', tmp,
-      ]);
-      await fsp.rename(tmp, target);
-    } catch {
-      await fsp.rm(tmp, { force: true }).catch(() => {});
-      failed.add(target);
-    } finally {
-      inflight.delete(target);
-    }
-  });
-
-  // Deliberately do not await the job: image requests only schedule it.
+      // Publish the finished frame atomically, preserving any existing preview.
+      try {
+        await run([
+          '-hide_banner',
+          '-loglevel', 'error',
+          '-nostdin',
+          '-ss', String(Math.round(seek)),
+          '-i', videoPath,
+          '-frames:v', '1',
+          '-vf', "scale='min(960,iw)':-2",
+          '-q:v', '4',
+          '-y', tmp,
+        ]);
+        await fsp.link(tmp, target);
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== 'EEXIST') failed.add(target);
+      } finally {
+        await fsp.rm(tmp, { force: true }).catch(() => {});
+        inflight.delete(target);
+      }
+    });
+    inflight.set(target, completion);
+  }
+  if (waitForFrame) {
+    await completion;
+    return failed.has(target) ? { state: 'failed' } : { state: 'ready', source: target };
+  }
   return { state: 'pending' };
 }

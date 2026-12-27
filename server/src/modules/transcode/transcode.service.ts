@@ -6,6 +6,7 @@ export {
   activeJobs,
   encodeStatus,
   ensureSegment,
+  holdRendition,
   markHardwareFailed,
   resetTranscodes,
   setTranscodeLogger,

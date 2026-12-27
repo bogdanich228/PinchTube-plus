@@ -2,6 +2,15 @@ export type Message = string | { one: string; other: string };
 
 /** The English catalogue is the source of truth for every supported locale. */
 export const en = {
+  'preview.create': "Create previews",
+  'preview.createAll': "Create previews for the entire library",
+  'preview.channel': "Create previews for {channel}",
+  'preview.running': "Generating previews",
+  'preview.cancelling': "Cancelling",
+  'preview.cancelled': "Cancelled",
+  'preview.complete': "Complete",
+  'preview.progress': "Processed: {processed} · Remaining: {remaining} · Failed: {failed}",
+  'preview.error': "Could not update preview generation.",
   'language.label': 'Language',
   'language.system': 'System default',
   'language.choose': 'Choose language',

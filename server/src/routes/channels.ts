@@ -17,6 +17,7 @@
  */
 
 import type { FastifyInstance } from 'fastify';
+import { cancelPreviewGeneration, previewGeneration, startPreviewGeneration } from '../modules/video/preview-generation.service.js';
 import { getChannel } from '../modules/catalog/catalog.service.js';
 import {
   CHANNEL_ART_KINDS,
@@ -59,6 +60,24 @@ export function registerChannelRoutes(app: FastifyInstance): void {
   app.addContentTypeParser(['image/jpeg', 'image/png', 'image/webp'], { parseAs: 'buffer' }, (_request, body, done) =>
     done(null, body),
   );
+
+  const previewOptions = { config: { admin: true } };
+  app.get('/api/channels/previews', previewOptions, async (_request, reply) =>
+    reply.header('Cache-Control', 'no-store').send({ job: previewGeneration() }));
+  app.post<{ Body: { channelId?: string } }>('/api/channels/previews', {
+    ...previewOptions,
+    schema: { body: { type: 'object', additionalProperties: false, properties: { channelId: { type: 'string', minLength: 1 } } } },
+  }, async (request, reply) => {
+    const channelId = request.body.channelId ?? null;
+    if (channelId && !getChannel(request.user!, channelId)) return reply.code(404).send({ error: 'Channel not found' });
+    const job = startPreviewGeneration(channelId);
+    if (!job) return reply.code(409).send({ error: 'Preview generation already running' });
+    return reply.code(202).send({ job });
+  });
+  app.delete<{ Params: IdParams }>('/api/channels/previews/:id', previewOptions, async (request) => {
+    cancelPreviewGeneration(request.params.id);
+    return { job: previewGeneration() };
+  });
 
   const diagnosticOptions = { config: { admin: true } };
   app.get<{ Params: IdParams; Querystring: DiagnosticsQuery }>(

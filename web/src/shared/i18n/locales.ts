@@ -278,6 +278,86 @@ const diagnosticsMessages: Record<'ru' | 'kk' | 'uk' | 'es' | 'fr' | 'be' | 'de'
   de: { 'diagnostics.reportError': 'Problem melden', 'diagnostics.title': 'Technischer Problembericht', 'diagnostics.privacy': 'Der Bericht enthält keine Videoinhalte oder personenbezogenen Daten und wird nie automatisch gesendet.', 'diagnostics.copy': 'Bericht kopieren', 'diagnostics.copied': 'Kopiert', 'diagnostics.github': 'GitHub Issues öffnen', 'diagnostics.loadFailed': 'Der technische Bericht konnte nicht erstellt werden.' },
 };
 
+const previewMessages: Record<'ru' | 'kk' | 'uk' | 'es' | 'fr' | 'be' | 'de', Pick<Messages, Extract<keyof Messages, `preview.${string}`>>> = {
+  ru: {
+    'preview.create': "Создать превью",
+    'preview.createAll': "Создать превью для всей медиатеки",
+    'preview.channel': "Создать превью для канала «{channel}»",
+    'preview.running': "Создание превью",
+    'preview.cancelling': "Отмена…",
+    'preview.cancelled': "Отменено",
+    'preview.complete': "Завершено",
+    'preview.progress': "Обработано: {processed} · Осталось: {remaining} · Ошибок: {failed}",
+    'preview.error': "Не удалось обновить состояние генерации превью.",
+  },
+  kk: {
+    'preview.create': "Нобайлар жасау",
+    'preview.createAll': "Бүкіл медиатека үшін нобайлар жасау",
+    'preview.channel': "«{channel}» арнасы үшін нобайлар жасау",
+    'preview.running': "Нобайлар жасалуда",
+    'preview.cancelling': "Тоқтатылуда",
+    'preview.cancelled': "Тоқтатылды",
+    'preview.complete': "Аяқталды",
+    'preview.progress': "Өңделгені: {processed} · Қалғаны: {remaining} · Қате: {failed}",
+    'preview.error': "Нобай жасау күйін жаңарту мүмкін болмады.",
+  },
+  uk: {
+    'preview.create': "Створити прев’ю",
+    'preview.createAll': "Створити прев’ю для всієї медіатеки",
+    'preview.channel': "Створити прев’ю для каналу «{channel}»",
+    'preview.running': "Створення прев’ю",
+    'preview.cancelling': "Скасування…",
+    'preview.cancelled': "Скасовано",
+    'preview.complete': "Завершено",
+    'preview.progress': "Оброблено: {processed} · Залишилося: {remaining} · Помилок: {failed}",
+    'preview.error': "Не вдалося оновити стан створення прев’ю.",
+  },
+  es: {
+    'preview.create': "Crear miniaturas",
+    'preview.createAll': "Crear miniaturas para toda la biblioteca",
+    'preview.channel': "Crear miniaturas para {channel}",
+    'preview.running': "Generando miniaturas",
+    'preview.cancelling': "Cancelando…",
+    'preview.cancelled': "Cancelado",
+    'preview.complete': "Completado",
+    'preview.progress': "Procesados: {processed} · Pendientes: {remaining} · Fallidos: {failed}",
+    'preview.error': "No se pudo actualizar el estado de la generación de miniaturas.",
+  },
+  fr: {
+    'preview.create': "Créer les miniatures",
+    'preview.createAll': "Créer les miniatures de toute la médiathèque",
+    'preview.channel': "Créer les miniatures de la chaîne {channel}",
+    'preview.running': "Création des miniatures",
+    'preview.cancelling': "Annulation en cours",
+    'preview.cancelled': "Annulé",
+    'preview.complete': "Terminé",
+    'preview.progress': "Vidéos traitées : {processed} · Restantes : {remaining} · Échecs : {failed}",
+    'preview.error': "Impossible de mettre à jour l’état de la génération des miniatures.",
+  },
+  be: {
+    'preview.create': "Стварыць мініяцюры",
+    'preview.createAll': "Стварыць мініяцюры для ўсёй медыятэкі",
+    'preview.channel': "Стварыць мініяцюры для канала «{channel}»",
+    'preview.running': "Стварэнне мініяцюр",
+    'preview.cancelling': "Скасаванне…",
+    'preview.cancelled': "Скасавана",
+    'preview.complete': "Завершана",
+    'preview.progress': "Апрацавана: {processed} · Засталося: {remaining} · Памылак: {failed}",
+    'preview.error': "Не ўдалося абнавіць стан стварэння мініяцюр.",
+  },
+  de: {
+    'preview.create': "Vorschaubilder erstellen",
+    'preview.createAll': "Vorschaubilder für die gesamte Mediathek erstellen",
+    'preview.channel': "Vorschaubilder für {channel} erstellen",
+    'preview.running': "Vorschaubilder werden erstellt",
+    'preview.cancelling': "Abbruch läuft",
+    'preview.cancelled': "Abgebrochen",
+    'preview.complete': "Abgeschlossen",
+    'preview.progress': "Verarbeitet: {processed} · Verbleibend: {remaining} · Fehlgeschlagen: {failed}",
+    'preview.error': "Der Status der Vorschaubilderstellung konnte nicht aktualisiert werden.",
+  },
+};
+
 const indexMessages: Record<'ru' | 'kk' | 'uk' | 'es' | 'fr' | 'be' | 'de', Pick<Messages, Extract<keyof Messages, `index.${string}`>>> = {
   ru: {
     'index.title': "Диагностика индексации · {channel}",
@@ -662,5 +742,5 @@ const indexMessages: Record<'ru' | 'kk' | 'uk' | 'es' | 'fr' | 'be' | 'de', Pick
 // `en` already has the source text; each remaining locale supplies the exact Player/Watch key set.
 export const localeMessages = {
   en,
-  ru: { ...en, ...russianComplete, ...phase383.ru, ...phase383Playlists.ru, ...phase383PlaylistSupplement.ru, ...phase383Downloads.ru, ...phase383ExistingDownloads.ru, ...phase384Auth.ru, ...phase385Security.ru, ...sectionVisibilityAndUnassigned.ru, ...shortsMessages.ru, ...diagnosticsMessages.ru, ...indexMessages.ru }, kk: { ...en, ...kazakhComplete, ...playerWatch.kk, ...watchLoadFailed.kk, ...playerHlsPlaybackFailed.kk, ...phase383.kk, ...phase383Playlists.kk, ...phase383PlaylistSupplement.kk, ...phase383Downloads.kk, ...phase383DownloadPromptFix.kk, ...phase383ExistingDownloads.kk, ...phase384Auth.kk, ...phase385Security.kk, ...sectionVisibilityAndUnassigned.kk, ...shortsMessages.kk, ...diagnosticsMessages.kk, ...indexMessages.kk }, uk: { ...en, ...ukrainianComplete, ...playerWatch.uk, ...watchLoadFailed.uk, ...playerHlsPlaybackFailed.uk, ...phase383.uk, ...phase383Playlists.uk, ...phase383PlaylistSupplement.uk, ...phase383Downloads.uk, ...phase383DownloadPromptFix.uk, ...phase383ExistingDownloads.uk, ...phase384Auth.uk, ...phase385Security.uk, ...sectionVisibilityAndUnassigned.uk, ...shortsMessages.uk, ...diagnosticsMessages.uk, ...indexMessages.uk }, es: { ...en, ...spanishComplete, ...playerWatch.es, ...watchLoadFailed.es, ...playerHlsPlaybackFailed.es, ...phase383.es, ...phase383Playlists.es, ...phase383PlaylistSupplement.es, ...phase383Downloads.es, ...phase383DownloadPromptFix.es, ...phase383ExistingDownloads.es, ...phase384Auth.es, ...phase385Security.es, ...sectionVisibilityAndUnassigned.es, ...shortsMessages.es, ...diagnosticsMessages.es, ...indexMessages.es }, fr: { ...en, ...frenchComplete, ...playerWatch.fr, ...watchLoadFailed.fr, ...playerHlsPlaybackFailed.fr, ...phase383.fr, ...phase383Playlists.fr, ...phase383PlaylistSupplement.fr, ...phase383Downloads.fr, ...phase383DownloadPromptFix.fr, ...phase383ExistingDownloads.fr, ...phase384Auth.fr, ...phase385Security.fr, ...sectionVisibilityAndUnassigned.fr, ...shortsMessages.fr, ...diagnosticsMessages.fr, ...indexMessages.fr }, be: { ...en, ...belarusianComplete, ...playerWatch.be, ...watchLoadFailed.be, ...playerHlsPlaybackFailed.be, ...phase383.be, ...phase383Playlists.be, ...phase383PlaylistSupplement.be, ...phase383Downloads.be, ...phase383DownloadPromptFix.be, ...phase383ExistingDownloads.be, ...phase384Auth.be, ...phase385Security.be, ...sectionVisibilityAndUnassigned.be, ...shortsMessages.be, ...diagnosticsMessages.be, ...indexMessages.be }, de: { ...en, ...germanComplete, ...playerWatch.de, ...watchLoadFailed.de, ...playerHlsPlaybackFailed.de, ...phase383.de, ...phase383Playlists.de, ...phase383PlaylistSupplement.de, ...phase383Downloads.de, ...phase383DownloadPromptFix.de, ...phase383ExistingDownloads.de, ...phase384Auth.de, ...phase385Security.de, ...sectionVisibilityAndUnassigned.de, ...shortsMessages.de, ...diagnosticsMessages.de, ...indexMessages.de },
+  ru: { ...en, ...russianComplete, ...phase383.ru, ...phase383Playlists.ru, ...phase383PlaylistSupplement.ru, ...phase383Downloads.ru, ...phase383ExistingDownloads.ru, ...phase384Auth.ru, ...phase385Security.ru, ...sectionVisibilityAndUnassigned.ru, ...shortsMessages.ru, ...diagnosticsMessages.ru, ...indexMessages.ru, ...previewMessages.ru }, kk: { ...en, ...kazakhComplete, ...playerWatch.kk, ...watchLoadFailed.kk, ...playerHlsPlaybackFailed.kk, ...phase383.kk, ...phase383Playlists.kk, ...phase383PlaylistSupplement.kk, ...phase383Downloads.kk, ...phase383DownloadPromptFix.kk, ...phase383ExistingDownloads.kk, ...phase384Auth.kk, ...phase385Security.kk, ...sectionVisibilityAndUnassigned.kk, ...shortsMessages.kk, ...diagnosticsMessages.kk, ...indexMessages.kk, ...previewMessages.kk }, uk: { ...en, ...ukrainianComplete, ...playerWatch.uk, ...watchLoadFailed.uk, ...playerHlsPlaybackFailed.uk, ...phase383.uk, ...phase383Playlists.uk, ...phase383PlaylistSupplement.uk, ...phase383Downloads.uk, ...phase383DownloadPromptFix.uk, ...phase383ExistingDownloads.uk, ...phase384Auth.uk, ...phase385Security.uk, ...sectionVisibilityAndUnassigned.uk, ...shortsMessages.uk, ...diagnosticsMessages.uk, ...indexMessages.uk, ...previewMessages.uk }, es: { ...en, ...spanishComplete, ...playerWatch.es, ...watchLoadFailed.es, ...playerHlsPlaybackFailed.es, ...phase383.es, ...phase383Playlists.es, ...phase383PlaylistSupplement.es, ...phase383Downloads.es, ...phase383DownloadPromptFix.es, ...phase383ExistingDownloads.es, ...phase384Auth.es, ...phase385Security.es, ...sectionVisibilityAndUnassigned.es, ...shortsMessages.es, ...diagnosticsMessages.es, ...indexMessages.es, ...previewMessages.es }, fr: { ...en, ...frenchComplete, ...playerWatch.fr, ...watchLoadFailed.fr, ...playerHlsPlaybackFailed.fr, ...phase383.fr, ...phase383Playlists.fr, ...phase383PlaylistSupplement.fr, ...phase383Downloads.fr, ...phase383DownloadPromptFix.fr, ...phase383ExistingDownloads.fr, ...phase384Auth.fr, ...phase385Security.fr, ...sectionVisibilityAndUnassigned.fr, ...shortsMessages.fr, ...diagnosticsMessages.fr, ...indexMessages.fr, ...previewMessages.fr }, be: { ...en, ...belarusianComplete, ...playerWatch.be, ...watchLoadFailed.be, ...playerHlsPlaybackFailed.be, ...phase383.be, ...phase383Playlists.be, ...phase383PlaylistSupplement.be, ...phase383Downloads.be, ...phase383DownloadPromptFix.be, ...phase383ExistingDownloads.be, ...phase384Auth.be, ...phase385Security.be, ...sectionVisibilityAndUnassigned.be, ...shortsMessages.be, ...diagnosticsMessages.be, ...indexMessages.be, ...previewMessages.be }, de: { ...en, ...germanComplete, ...playerWatch.de, ...watchLoadFailed.de, ...playerHlsPlaybackFailed.de, ...phase383.de, ...phase383Playlists.de, ...phase383PlaylistSupplement.de, ...phase383Downloads.de, ...phase383DownloadPromptFix.de, ...phase383ExistingDownloads.de, ...phase384Auth.de, ...phase385Security.de, ...sectionVisibilityAndUnassigned.de, ...shortsMessages.de, ...diagnosticsMessages.de, ...indexMessages.de, ...previewMessages.de },
 } as const;

@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { api } from '../../shared/api/client';
 import type { HomeChannelDto } from '../../shared/api/types';
 import { useI18n } from '../../shared/i18n';
+import { usePreviewGeneration } from './usePreviewGeneration';
 import { ChannelIndexDialog } from './ChannelIndexDialog';
 import { Spinner } from '../../shared/ui/Common';
 import { IconPin } from '../../shared/ui/Icons';
@@ -20,6 +21,8 @@ export function ChannelRowsEditor({
   onChange: (rows: { id: string; enabled: boolean; pinned: boolean }[]) => void;
 }) {
   const { t } = useI18n();
+  const previews = usePreviewGeneration();
+  const { job } = previews;
   const [diagnosing, setDiagnosing] = useState<HomeChannelDto | null>(null);
   const [channels, setChannels] = useState<HomeChannelDto[] | null>(null);
 
@@ -102,6 +105,18 @@ export function ChannelRowsEditor({
   return (
     <>
       {diagnosing && <ChannelIndexDialog channel={diagnosing} onClose={() => setDiagnosing(null)} />}
+      <button type="button" className="btn" disabled={previews.busy || previews.active}
+        onClick={() => void previews.start()}>{t('preview.createAll')}</button>
+      {job && (
+        <div role="status">
+          <span>{job.channelId ? channels.find((channel) => channel.id === job.channelId)?.title : t('nav.library')}</span>
+          {' · '}{t(`preview.${job.state}`)}
+          {' · '}{t('preview.progress', { processed: job.processed, remaining: job.remaining, failed: job.failed })}
+          {previews.active && <button type="button" className="btn" disabled={previews.busy || job.state === 'cancelling'}
+            onClick={() => void previews.cancel()}>{t('common.cancel')}</button>}
+        </div>
+      )}
+      {previews.error && <p role="alert">{t('preview.error')}</p>}
       <SortableList
         items={list}
         keyOf={(channel) => channel.id}
@@ -140,6 +155,10 @@ export function ChannelRowsEditor({
                 {channel.enabled ? '' : ` · ${t('index.hidden')}`}
               </span>
             </button>
+
+            <button type="button" className="btn" disabled={previews.busy || previews.active}
+              aria-label={t('preview.channel', { channel: channel.title })}
+              onClick={() => void previews.start(channel.id)}>{t('preview.create')}</button>
 
             <label className="switch" title={t('index.showRow')}>
               <input

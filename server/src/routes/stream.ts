@@ -28,7 +28,7 @@ import { parseSubtitles } from '../modules/video/video.mapper.js';
 import { downloadName, sendMediaFile } from '../lib/send-file.js';
 import { allowOriginal, findRendition, renditionsFor, shortSide } from '../media/renditions.js';
 import { masterPlaylist, segmentCountFor, variantPlaylist } from '../media/hls.js';
-import { encodeStatus, ensureSegment, warmSegments, type TranscodeSource } from '../modules/transcode/transcode.service.js';
+import { encodeStatus, ensureSegment, holdRendition, warmSegments, type TranscodeSource } from '../modules/transcode/transcode.service.js';
 
 interface StreamParams { id: string; rendition?: string; segment?: string; file?: string; }
 interface StreamQuery { download?: string; }
@@ -128,6 +128,8 @@ export function registerStreamRoutes(app: FastifyInstance): void {
       height: row.height,
     };
 
+    const release = holdRendition(row.id, rend.id);
+    let streaming = false;
     const controller = new AbortController();
     const abort = () => controller.abort();
     // `aborted` covers a cancelled request before a response exists; `close`
@@ -148,12 +150,16 @@ export function registerStreamRoutes(app: FastifyInstance): void {
       reply.header('Content-Type', 'video/mp2t');
       reply.header('Content-Length', String(stat.size));
       reply.header('Cache-Control', 'private, max-age=86400');
-      return reply.send(fs.createReadStream(file));
+      const stream = fs.createReadStream(file);
+      stream.once('close', release);
+      streaming = true;
+      return reply.send(stream);
     } catch (err: unknown) {
       if (controller.signal.aborted) return reply;
       request.log.warn(`segment ${index} of ${row.id}/${rend.id} failed: ${errorText(err)}`);
       return reply.code(503).send({ error: 'Could not produce that segment' });
     } finally {
+      if (!streaming) release();
       request.raw.removeListener('aborted', abort);
       reply.raw.removeListener('close', abortOnResponseClose);
     }
