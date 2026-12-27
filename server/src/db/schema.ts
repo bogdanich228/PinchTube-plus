@@ -1,4 +1,4 @@
-export const SCHEMA_VERSION = 13;
+export const SCHEMA_VERSION = 14;
 
 export const CHANNEL_EDITS_TABLE = `
     CREATE TABLE IF NOT EXISTS channel_edits (
@@ -45,6 +45,19 @@ export const TAGS_TABLE = `
       position INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (video_id, tag_id)
     );
     CREATE INDEX IF NOT EXISTS idx_video_tags_video ON video_tags(video_id, position);
+`;
+
+export const SCAN_ISSUES_TABLE = `
+  CREATE TABLE IF NOT EXISTS scan_issues (
+    path TEXT PRIMARY KEY,
+    channel_id TEXT NOT NULL REFERENCES channels(id) ON DELETE CASCADE,
+    kind TEXT NOT NULL CHECK (kind IN ('access', 'metadata', 'scan')),
+    detail TEXT NOT NULL,
+    size INTEGER,
+    mtime INTEGER,
+    directory INTEGER NOT NULL DEFAULT 0
+  );
+  CREATE INDEX IF NOT EXISTS idx_scan_issues_channel ON scan_issues(channel_id);
 `;
 
 export const SCHEMA = `
@@ -106,6 +119,7 @@ export const SCHEMA = `
       playlist_id INTEGER NOT NULL REFERENCES playlists(id) ON DELETE CASCADE,
       quality TEXT NOT NULL, PRIMARY KEY (user_id, playlist_id)
     );
+    ${SCAN_ISSUES_TABLE}
     CREATE TABLE IF NOT EXISTS scan_dirs (path TEXT PRIMARY KEY, mtime INTEGER NOT NULL, last_seen INTEGER NOT NULL);
 
 ${CHANNEL_EDITS_TABLE}

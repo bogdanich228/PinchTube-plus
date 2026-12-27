@@ -47,6 +47,7 @@ Unqualified filenames in a table cell share the preceding file's directory.
 | Area | Path |
 |---|---|
 | Scanner | S `modules/library/scanner/` (`scan-runner.ts`, `scan-files.ts`, `scan-persistence.ts`, `scan-state.ts`) |
+| Index diagnostics | S `routes/channels.ts`, `modules/library/index-diagnostics.service.ts`, `modules/library/scanner/scan-issues.repository.ts`; W `features/settings/ChannelIndexDialog.tsx` |
 | Library management | S `library/manager.ts`, `modules/library/` |
 | Media metadata | S `library/ffprobe.ts`, `nfo.ts`, `chapters.ts` |
 | Anonymous video diagnostics | S `routes/library.ts`, `library/ffprobe.ts`; W `shared/diagnostics/playback.ts`, `features/library/VideoCard.tsx` |

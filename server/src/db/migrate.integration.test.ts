@@ -12,6 +12,7 @@ let channelEditsTable = '';
 let actorsTable = '';
 let producersTable = '';
 let tagsTable = '';
+let scanIssuesTable = '';
 let closeApplicationDatabase: (() => void) | undefined;
 
 beforeAll(async () => {
@@ -31,6 +32,7 @@ beforeAll(async () => {
   actorsTable = schemaModule.ACTORS_TABLE;
   producersTable = schemaModule.PRODUCERS_TABLE;
   tagsTable = schemaModule.TAGS_TABLE;
+  scanIssuesTable = schemaModule.SCAN_ISSUES_TABLE;
   closeApplicationDatabase = () => applicationDatabase.db.close();
 });
 
@@ -53,9 +55,9 @@ function columns(db: Database.Database, table: string): string[] {
  * intentionally remain unsupported rather than being reconstructed by guesswork.
  */
 function historicSchema(layout: number): string {
-  let result = schema.replace(', source_url TEXT', '');
-  if (layout < 11) result = result.replace('image_version INTEGER NOT NULL DEFAULT 0, created_at', 'created_at');
+  let result = schema.replace(scanIssuesTable, '').replace(', source_url TEXT', '');
   if (layout < 10) result = result.replace(producersTable, '');
+  else if (layout < 11) result = result.replace(producersTable, producersTable.replace('image_version INTEGER NOT NULL DEFAULT 0, created_at', 'created_at'));
   if (layout < 9) result = result.replace(tagsTable, '');
   if (layout < 8) result = result.replace(actorsTable, '');
   if (layout < 7) result = result.replace(channelEditsTable, '').replace(', watched_at INTEGER', '');
@@ -143,6 +145,23 @@ describe('SQLite migrations', () => {
     }
   });
 
+  it('adds diagnostic storage to layout 13 and preserves its catalog', () => {
+    const db = database('layout-13');
+    try {
+      db.exec(schema.replace(scanIssuesTable, ''));
+      db.pragma('user_version = 13');
+      db.prepare('INSERT INTO channels (id, folder, path, title, last_seen) VALUES (?, ?, ?, ?, ?)')
+        .run('channel', 'channel', '/media/channel', 'Kept channel', 7);
+      migrateDatabase(db, 'layout-13.sqlite');
+      expect(db.pragma('user_version', { simple: true })).toBe(schemaVersion);
+      expect(columns(db, 'scan_issues')).toContain('detail');
+      expect(db.prepare('SELECT title, last_seen FROM channels WHERE id = ?').get('channel'))
+        .toEqual({ title: 'Kept channel', last_seen: 7 });
+    } finally {
+      db.close();
+    }
+  });
+
   it('accepts and validates an already current layout', () => {
     const db = database('current');
     try {
@@ -158,11 +177,12 @@ describe('SQLite migrations', () => {
     const db = database('failed-layout-11');
     try {
       createHistoricDatabase(db, 10);
-      db.exec('DROP TABLE producers; CREATE TABLE producers (id TEXT PRIMARY KEY, name TEXT NOT NULL, created_at INTEGER NOT NULL)');
+      db.exec('DROP TABLE producers; CREATE TABLE producers (id TEXT PRIMARY KEY, created_at INTEGER NOT NULL)');
 
       expect(() => migrateDatabase(db, 'failed-layout-11.sqlite')).toThrow();
       expect(db.pragma('user_version', { simple: true })).toBe(10);
       expect(columns(db, 'producers')).not.toContain('image_version');
+      expect(columns(db, 'scan_issues')).toEqual([]);
     } finally {
       db.close();
     }

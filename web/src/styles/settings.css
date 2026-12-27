@@ -331,3 +331,101 @@ body.is-dragging * {
 }
 
 /* ------------------------------------------------------- buttons, links */
+
+.channel-index-trigger {
+  display: block;
+  flex: 1;
+  min-width: 0;
+  align-self: stretch;
+  padding: 4px 6px;
+  border-radius: var(--radius-sm);
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+.channel-index-trigger:hover,
+.channel-index-trigger:focus-visible {
+  background: var(--surface-3);
+}
+
+.channel-index-trigger .label,
+.channel-index-trigger .hint {
+  display: block;
+}
+
+.index-diagnostics {
+  display: grid;
+  gap: 12px;
+  overflow-wrap: anywhere;
+}
+
+.index-summary,
+.index-filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
+  gap: 10px;
+  margin: 0;
+}
+
+.index-directory {
+  grid-column: 1 / -1;
+}
+
+.index-summary dt,
+.index-filters label {
+  color: var(--text-dim);
+}
+
+.index-summary dd {
+  margin: 0;
+  font-weight: 600;
+}
+
+.index-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.index-controls .btn {
+  min-height: 40px;
+  white-space: normal;
+}
+
+.index-filters .input {
+  display: block;
+  width: 100%;
+  min-width: 0;
+}
+
+.index-files {
+  display: grid;
+  gap: 8px;
+  padding: 0;
+  list-style: none;
+}
+
+.index-files li {
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
+.index-files .index-controls {
+  margin-top: 8px;
+}
+
+.index-technical {
+  max-height: 16rem;
+  overflow: auto;
+  padding: 8px;
+  background: var(--surface-2);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.index-pagination {
+  justify-content: center;
+}

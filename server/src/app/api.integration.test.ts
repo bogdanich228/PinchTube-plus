@@ -70,6 +70,20 @@ afterAll(async () => {
 });
 
 describe('API integration and access control', () => {
+  it('restricts index diagnostics and rejects traversal through its file actions', async () => {
+    const url = '/api/channels/visible/index-diagnostics';
+    expect((await app.inject({ method: 'GET', url })).statusCode).toBe(401);
+    expect((await app.inject({ method: 'GET', url, headers: { cookie: regularCookie } })).statusCode).toBe(403);
+    const response = await app.inject({ method: 'GET', url, headers: { cookie: adminCookie } });
+    expect(response.statusCode).toBe(200);
+    expect(response.headers['cache-control']).toBe('no-store');
+    for (const action of ['probe', 'rescan']) {
+      const payload = { relativePath: '../hidden/bravo.mp4' };
+      expect((await app.inject({ method: 'POST', url: `${url}/${action}`, headers: { ...jsonHeaders, cookie: regularCookie }, payload })).statusCode).toBe(403);
+      expect((await app.inject({ method: 'POST', url: `${url}/${action}`, headers: { ...jsonHeaders, cookie: adminCookie }, payload })).statusCode).toBe(400);
+    }
+  });
+
   it('enforces auth, role, visibility and CSRF while exposing filtered library data', async () => {
     expect((await app.inject({ method: 'GET', url: '/api/health' })).statusCode).toBe(200);
     expect((await app.inject({ method: 'GET', url: '/api/videos' })).statusCode).toBe(401);

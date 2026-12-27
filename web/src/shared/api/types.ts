@@ -362,3 +362,43 @@ export const urls = {
   hlsAudio: (id: string) => `/api/stream/${id}/audio/index.m3u8`,
   subtitle: (id: string, index: number) => `/api/stream/${id}/subtitles/${index}.vtt`,
 };
+
+export type IndexStatus = 'indexed' | 'excluded' | 'pending' | 'metadata' | 'access' | 'unsupported' | 'unindexed' | 'missing' | 'unknown';
+export type IndexReason = IndexStatus | 'hiddenPath' | 'depth' | 'partial' | 'symlink' | 'hiddenWatched' | 'scan';
+
+export interface IndexDiagnosticFile {
+  name: string;
+  relativePath: string;
+  size: number | null;
+  extension: string;
+  status: IndexStatus;
+  reason: IndexReason | null;
+  detail: string | null;
+  inLibrary: boolean;
+  canRescan: boolean;
+  canInspect: boolean;
+}
+
+export interface ChannelIndexDiagnostics {
+  title: string;
+  directory: string;
+  detected: number;
+  displayed: number;
+  unaccounted: number;
+  scannedAt: number | null;
+  running: boolean;
+  scanError: string | null;
+  directories: { relativePath: string; detail: string }[];
+  directoryErrorCount: number;
+  extensions: string[];
+  items: IndexDiagnosticFile[];
+  total: number;
+  pageSize: number;
+  page: number;
+}
+
+export interface IndexProbeReport {
+  error: string | null;
+  media: Record<string, string | number | null> | null;
+  streams: Record<string, string | number | null>[];
+}

@@ -10,6 +10,7 @@
  * the queue instead of opening it.
  */
 
+import { copyText } from '../../shared/utils/clipboard';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { VideoDiagnosticsDto, VideoDto } from '../../shared/api/types';
@@ -56,7 +57,7 @@ function DiagnosticsDialog({ video, onClose }: { video: VideoDto; onClose: () =>
   const [copied, setCopied] = useState(false);
   useEffect(() => { void api.get<VideoDiagnosticsDto>(`/api/videos/${encodeURIComponent(video.id)}/diagnostics`).then(setData).catch(() => setFailed(true)); }, [video.id]);
   const text = data ? reportText(data, video.id) : '';
-  const copy = async () => { try { await navigator.clipboard.writeText(text); setCopied(true); } catch { const area = document.createElement('textarea'); area.value = text; document.body.appendChild(area); area.select(); if (document.execCommand('copy')) setCopied(true); area.remove(); } };
+  const copy = async () => { if (await copyText(text)) setCopied(true); };
   return <Dialog title={t('diagnostics.title')} onClose={onClose} width={680}><p className="panel-sub">{t('diagnostics.privacy')}</p>{failed ? <p className="notice error">{t('diagnostics.loadFailed')}</p> : data ? <><textarea className="diagnostics-report" readOnly value={text} aria-label={t('diagnostics.title')} /><div className="dialog-actions"><button className="btn" type="button" onClick={() => void copy()}>{copied ? t('diagnostics.copied') : t('diagnostics.copy')}</button><a className="btn primary" href="https://github.com/bogdanich228/PinchTube-/issues" target="_blank" rel="noreferrer">{t('diagnostics.github')}</a></div></> : <p>{t('common.loading')}</p>}</Dialog>;
 }
 

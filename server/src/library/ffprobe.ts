@@ -8,8 +8,26 @@
  * stored in the videos table.
  */
 
-import { execFile } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
+import { constants } from 'node:fs';
+import { open } from 'node:fs/promises';
 import { config } from '../config.js';
+
+export const PROBE_CONCURRENCY = 4;
+let activeProbes = 0;
+const probeWaiters: (() => void)[] = [];
+
+async function withProbeSlot<T>(task: () => Promise<T>): Promise<T> {
+  if (activeProbes < PROBE_CONCURRENCY) activeProbes += 1;
+  else await new Promise<void>((resolve) => probeWaiters.push(resolve));
+  try {
+    return await task();
+  } finally {
+    const next = probeWaiters.shift();
+    if (next) next();
+    else activeProbes -= 1;
+  }
+}
 
 let log: { warn: (message: string) => void } = { warn: () => {} };
 
@@ -81,14 +99,14 @@ export async function probeTechnical(file: string): Promise<TechnicalProbe | nul
 
 /** Runs ffprobe and resolves with its output, giving up after 30 seconds. */
 function run(args: string[], timeoutMs = 30_000): Promise<string> {
-  return new Promise((resolve, reject) => {
+  return withProbeSlot(() => new Promise((resolve, reject) => {
     execFile(
       config.ffprobe,
       args,
       { timeout: timeoutMs, maxBuffer: 8 * 1024 * 1024 },
       (err, stdout) => (err ? reject(err) : resolve(stdout)),
     );
-  });
+  }));
 }
 
 /** ffprobe gives frame rates as fractions such as "30000/1001"; this turns them into a number. */
@@ -100,33 +118,75 @@ function parseFps(raw: unknown): number | null {
   return Number.isFinite(fps) && fps > 0 && fps < 1000 ? fps : null;
 }
 
-/** Probes one file; null when ffprobe fails or the file is not a readable video. */
-export async function probe(file: string): Promise<MediaInfo | null> {
-  let stdout: string;
-  try {
-    stdout = await run([
-      '-v', 'quiet',
-      '-print_format', 'json',
-      '-show_format',
-      '-show_streams',
-      '-show_chapters',
-      file,
-    ]);
-  } catch (error: unknown) {
-    log.warn(`ffprobe: could not inspect ${file}: ${error instanceof Error ? error.message : String(error)}`);
-    return null;
-  }
+// Keep input self-contained. Playlist and reference demuxers can open other files.
+const MEDIA_FORMATS = 'mov,matroska,webm,avi,flv,live_flv,mpegts,mpegtsraw,mpeg,mpegvideo,asf,ogg,h264,hevc,vc1,ivf,rm,m4v,mjpeg,dv,nut';
 
-  let data: ProbeData;
-  try {
-    data = JSON.parse(stdout) as ProbeData;
-  } catch {
-    return null;
-  }
+export async function inspectMedia(
+  file: string,
+  verify: () => Promise<{ dev: number; ino: number }>,
+): Promise<{ data: ProbeData | null; error: string | null; accessError?: true }> {
+  return withProbeSlot(async () => {
+    let handle;
+    try {
+      const expected = await verify();
+      handle = await open(file, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+      const actual = await handle.stat();
+      if (!actual.isFile() || actual.dev !== expected.dev || actual.ino !== expected.ino) {
+        throw new Error('Media file changed while opening');
+      }
+    } catch (error) {
+      await handle?.close();
+      return { data: null, error: error instanceof Error ? error.message : String(error), accessError: true };
+    }
 
+    try {
+      const stdout = await new Promise<string>((resolve, reject) => {
+        // Pass the verified descriptor so ffprobe never reopens the requested path.
+        const child = spawn(config.ffprobe, [
+          '-v', 'error', '-print_format', 'json', '-protocol_whitelist', 'file',
+          '-format_whitelist', MEDIA_FORMATS, '-show_format', '-show_streams', '-show_chapters', '/dev/fd/3',
+        ], { stdio: ['ignore', 'pipe', 'pipe', handle.fd] });
+        const output: Buffer[] = [];
+        let bytes = 0;
+        let stderr = '';
+        let failure: Error | undefined;
+        const timer = setTimeout(() => {
+          failure = new Error('FFprobe timed out after 30 seconds');
+          child.kill('SIGKILL');
+        }, 30_000);
+        child.stdout.on('data', (chunk: Buffer) => {
+          bytes += chunk.length;
+          if (bytes > 8 * 1024 * 1024 && !failure) {
+            failure = new Error('FFprobe output exceeded 8 MiB');
+            child.kill('SIGKILL');
+          } else if (!failure) output.push(chunk);
+        });
+        child.stderr.on('data', (chunk: Buffer) => { stderr = (stderr + chunk.toString()).slice(-4000); });
+        child.once('error', (error) => { failure = error; });
+        child.once('close', (code) => {
+          clearTimeout(timer);
+          if (failure) reject(failure);
+          else if (code === 0) resolve(Buffer.concat(output).toString());
+          else reject(new Error(stderr.trim() || `FFprobe exited with status ${code}`));
+        });
+      });
+      const data = JSON.parse(stdout) as ProbeData;
+      return { data, error: null };
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : String(error);
+      log.warn(`ffprobe: could not inspect ${file}: ${detail}`);
+      return { data: null, error: detail };
+    } finally {
+      await handle.close();
+    }
+  });
+}
+
+export function mediaInfo(data: ProbeData): MediaInfo | null {
   // The first real video stream (not embedded cover art) and the first audio stream.
   const streams = Array.isArray(data.streams) ? data.streams : [];
   const video = streams.find((s) => s.codec_type === 'video' && s.disposition?.attached_pic !== 1);
+  if (!video) return null;
   const audio = streams.find((s) => s.codec_type === 'audio');
 
   const duration =

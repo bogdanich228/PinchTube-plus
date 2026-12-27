@@ -28,6 +28,10 @@ import {
   type ChannelArtKind,
   type ChannelEdit,
 } from '../lib/channel-edits.js';
+import {
+  channelDiagnostics, DiagnosticsBusy, inspectDiagnosticFile, rescanDiagnosticTarget, type DiagnosticsQuery,
+} from '../modules/library/index-diagnostics.service.js';
+import { UnsafeMediaPath } from '../modules/library/scanner/scan-paths.js';
 import { refreshChannel } from '../modules/library/scanner/scan-runner.js';
 import { BadImageError, saveChannelImage } from '../media/images.js';
 
@@ -38,6 +42,7 @@ const MAX_UPLOAD_BYTES = 15 * 1024 * 1024;
 /** The longest side an uploaded image is kept at, by kind. */
 const MAX_SIDE: Record<ChannelArtKind, number> = { poster: 1024, banner: 2560, fanart: 2560 };
 interface IdParams { id: string; }
+interface FileBody { relativePath?: unknown; }
 interface ArtworkParams extends IdParams { kind: string; }
 const CHANNEL_ART_KIND_SET: ReadonlySet<string> = new Set(CHANNEL_ART_KINDS);
 
@@ -53,6 +58,57 @@ export function registerChannelRoutes(app: FastifyInstance): void {
   // Image uploads arrive as the raw file rather than JSON.
   app.addContentTypeParser(['image/jpeg', 'image/png', 'image/webp'], { parseAs: 'buffer' }, (_request, body, done) =>
     done(null, body),
+  );
+
+  const diagnosticOptions = { config: { admin: true } };
+  app.get<{ Params: IdParams; Querystring: DiagnosticsQuery }>(
+    '/api/channels/:id/index-diagnostics', diagnosticOptions, async (request, reply) => {
+      try {
+        const data = await channelDiagnostics(request.user!, request.params.id, request.query);
+        if (!data) return reply.code(404).send({ error: 'Channel not found in the configured library' });
+        return reply.header('Cache-Control', 'no-store').send(data);
+      } catch (error) {
+        if (error instanceof DiagnosticsBusy) return reply.code(409).send({ error: 'Diagnostics are busy' });
+        throw error;
+      }
+    },
+  );
+
+  app.post<{ Params: IdParams; Body: FileBody }>(
+    '/api/channels/:id/index-diagnostics/rescan', diagnosticOptions, async (request, reply) => {
+      const relative = request.body?.relativePath;
+      if (relative !== undefined && (typeof relative !== 'string' || relative.length > 4096)) {
+        return reply.code(400).send({ error: 'Invalid relative media path' });
+      }
+      try {
+        const result = rescanDiagnosticTarget(request.params.id, relative);
+        if (result === 'busy') return reply.code(409).send({ error: 'A scan is already running' });
+        if (result === 'missing') return reply.code(404).send({ error: 'Channel not found in the configured library' });
+        if (result === 'invalid') return reply.code(400).send({ error: 'File is excluded by the scanner' });
+        return reply.code(202).send({ accepted: true });
+      } catch (error) {
+        if (error instanceof UnsafeMediaPath) return reply.code(400).send({ error: 'Invalid relative media path' });
+        throw error;
+      }
+    },
+  );
+
+  app.post<{ Params: IdParams; Body: FileBody }>(
+    '/api/channels/:id/index-diagnostics/probe', diagnosticOptions, async (request, reply) => {
+      const relative = request.body?.relativePath;
+      if (typeof relative !== 'string' || relative.length > 4096) {
+        return reply.code(400).send({ error: 'Invalid relative media path' });
+      }
+      try {
+        const data = await inspectDiagnosticFile(request.params.id, relative);
+        if (!data) return reply.code(404).send({ error: 'Channel not found in the configured library' });
+        return reply.header('Cache-Control', 'no-store').send(data);
+      } catch (error) {
+        if (error instanceof DiagnosticsBusy) return reply.code(409).send({ error: 'Diagnostics are busy' });
+        if (error instanceof UnsafeMediaPath) return reply.code(400).send({ error: 'Invalid relative media path' });
+        throw error;
+      }
+    },
   );
 
   // Which parts have been edited, so the dialog knows what can be reset.

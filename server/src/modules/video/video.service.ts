@@ -33,6 +33,11 @@ function orderBy(sort: SortKey): string {
     case 'date_desc': default: return 'v.aired DESC, v.title COLLATE NOCASE ASC';
   }
 }
+/** Membership in the channel's default /api/videos feed, with no user search filters. */
+export function channelIndex(viewer: Viewer, channelId: string) {
+  return repository.channelIndexRows({ viewerId: viewer.id, channelId }, channelScope(viewer), settingsFor(viewer.id).ui.hideWatched);
+}
+
 export function queryVideos(viewer: Viewer, options: QueryOptions): { items: VideoDto[]; total: number } {
   const where: string[] = [channelScope(viewer)];
   const params: Record<string, unknown> = { viewerId: viewer.id };
@@ -48,7 +53,7 @@ export function queryVideos(viewer: Viewer, options: QueryOptions): { items: Vid
     params.search = `%${options.search.trim().replace(/[\\%_]/g, (ch) => '\\' + ch)}%`;
   }
   if (options.watched === 'watched') where.push('COALESCE(p.watched, 0) = 1');
-  if (options.watched === 'unwatched') where.push('COALESCE(p.watched, 0) = 0');
+  if (options.watched === 'unwatched') where.push(repository.UNWATCHED);
   if (options.history) where.push('p.updated_at IS NOT NULL');
   if (options.shorts) {
     where.push("(v.short_mode = 'short' OR (v.short_mode = 'auto' AND ((@autoVertical = 1 AND v.width IS NOT NULL AND v.height IS NOT NULL AND v.height > v.width) OR (@autoDuration = 1 AND v.duration IS NOT NULL AND v.duration > 0 AND v.duration <= @maxShortDuration))))");

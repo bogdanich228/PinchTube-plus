@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 
 import { api } from '../../shared/api/client';
 import type { HomeChannelDto } from '../../shared/api/types';
+import { useI18n } from '../../shared/i18n';
+import { ChannelIndexDialog } from './ChannelIndexDialog';
 import { Spinner } from '../../shared/ui/Common';
 import { IconPin } from '../../shared/ui/Icons';
 import { SortableList } from '../../shared/ui/SortableList';
@@ -17,6 +19,8 @@ export function ChannelRowsEditor({
   rows: { id: string; enabled: boolean; pinned: boolean }[];
   onChange: (rows: { id: string; enabled: boolean; pinned: boolean }[]) => void;
 }) {
+  const { t } = useI18n();
+  const [diagnosing, setDiagnosing] = useState<HomeChannelDto | null>(null);
   const [channels, setChannels] = useState<HomeChannelDto[] | null>(null);
 
   // Every channel, once.
@@ -97,6 +101,7 @@ export function ChannelRowsEditor({
 
   return (
     <>
+      {diagnosing && <ChannelIndexDialog channel={diagnosing} onClose={() => setDiagnosing(null)} />}
       <SortableList
         items={list}
         keyOf={(channel) => channel.id}
@@ -109,6 +114,9 @@ export function ChannelRowsEditor({
             className={`homerow${channel.pinned ? ' pinned draggable' : ''}${
               dragging ? ' dragging' : ''
             }`}
+            onClick={(event) => {
+              if (!dragging && event.target === event.currentTarget) setDiagnosing(channel);
+            }}
           >
             {handle}
 
@@ -117,25 +125,26 @@ export function ChannelRowsEditor({
               className={channel.pinned ? 'pin-btn on' : 'pin-btn'}
               onClick={() => setAt(index, { pinned: !channel.pinned })}
               aria-pressed={channel.pinned}
-              title={channel.pinned ? 'Unpin' : 'Pin to the top'}
+              title={t(channel.pinned ? 'index.unpin' : 'index.pin')}
+              aria-label={t(channel.pinned ? 'index.unpin' : 'index.pin')}
             >
               <IconPin />
             </button>
 
-            <div className="grow" style={{ minWidth: 0 }}>
-              <div className="label" style={{ overflowWrap: 'anywhere' }}>
-                {channel.title}
-              </div>
-              <div className="hint">
-                {channel.videoCount.toLocaleString()} videos
-                {channel.pinned ? ' · pinned' : ''}
-                {channel.enabled ? '' : ' · hidden from home'}
-              </div>
-            </div>
+            <button type="button" className="grow channel-index-trigger"
+              onClick={() => setDiagnosing(channel)} aria-label={t('index.open', { channel: channel.title })}>
+              <span className="label">{channel.title}</span>
+              <span className="hint">
+                {t('common.videos', { count: channel.videoCount })}
+                {channel.pinned ? ` · ${t('index.pinned')}` : ''}
+                {channel.enabled ? '' : ` · ${t('index.hidden')}`}
+              </span>
+            </button>
 
-            <label className="switch" title="Show this channel's row on the home page">
+            <label className="switch" title={t('index.showRow')}>
               <input
                 type="checkbox"
+                aria-label={t('index.showRow')}
                 checked={channel.enabled}
                 onChange={(event) => setAt(index, { enabled: event.target.checked })}
               />

@@ -2,11 +2,25 @@ import { db } from '../../db/index.js';
 import { getSettings } from '../settings/settings.service.js';
 import type { ActorDto, ProducerDto, TagDto, VideoRow } from './video.types.js';
 
+const CATALOG_SOURCE = `
+  FROM videos v JOIN channels c ON c.id = v.channel_id
+  LEFT JOIN progress p ON p.video_id = v.id AND p.user_id = @viewerId
+`;
 const SELECT_BASE = `
   SELECT v.*, c.title AS channel_title, p.position AS p_position, p.watched AS p_watched
-    FROM videos v JOIN channels c ON c.id = v.channel_id
-    LEFT JOIN progress p ON p.video_id = v.id AND p.user_id = @viewerId
+  ${CATALOG_SOURCE}
 `;
+
+export const UNWATCHED = 'COALESCE(p.watched, 0) = 0';
+
+export function channelIndexRows(values: { viewerId: number; channelId: string }, scope: string, hideWatched: boolean) {
+  return db.prepare(`
+    SELECT v.path, v.size,
+      (${scope} AND ${hideWatched ? UNWATCHED : '1 = 1'}) AS visible
+    ${CATALOG_SOURCE}
+    WHERE v.channel_id = @channelId ORDER BY v.path
+  `).all(values) as { path: string; size: number; visible: number }[];
+}
 
 export function hasChannelAccess(userId: number, channelId: string): boolean {
   return Boolean(db.prepare('SELECT 1 FROM user_channels WHERE user_id = ? AND channel_id = ?').get(userId, channelId));
@@ -24,7 +38,7 @@ export function queryVideoRows(whereSql: string, params: Record<string, unknown>
   return db.prepare(`${SELECT_BASE} ${whereSql} ORDER BY ${order} LIMIT @limit OFFSET @offset`).all({ ...params, limit, offset }) as VideoRow[];
 }
 export function countVideoRows(whereSql: string, params: Record<string, unknown>): number {
-  return (db.prepare(`SELECT COUNT(*) AS n FROM videos v JOIN channels c ON c.id = v.channel_id LEFT JOIN progress p ON p.video_id = v.id AND p.user_id = @viewerId ${whereSql}`).get(params) as { n: number }).n;
+  return (db.prepare(`SELECT COUNT(*) AS n ${CATALOG_SOURCE} ${whereSql}`).get(params) as { n: number }).n;
 }
 export function continueWatchingRows(scope: string, values: Record<string, unknown>): VideoRow[] {
   return db.prepare(`${SELECT_BASE} WHERE ${scope} AND p.position > @minPosition AND COALESCE(p.watched, 0) = 0 AND (v.duration IS NULL OR p.position < v.duration * @threshold) ORDER BY p.updated_at DESC LIMIT @limit`).all(values) as VideoRow[];

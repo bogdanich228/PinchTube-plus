@@ -13,7 +13,7 @@ export interface ScanState {
 }
 
 export interface GroupedVideoFiles {
-  video?: string;
+  video: string;
   nfo?: string;
   thumb?: string;
   subtitles: { file: string; lang: string; ext: string }[];
@@ -23,7 +23,7 @@ export interface ExistingVideo {
   id: string;
   mtime: number;
   size: number;
-  duration: number | null;
+  vcodec: string | null;
   chapters: string | null;
   short_mode: 'auto' | 'short' | 'regular';
 }

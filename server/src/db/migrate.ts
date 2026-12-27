@@ -1,7 +1,7 @@
 import { paths } from '../config.js';
 import type Database from 'better-sqlite3';
 import { db } from './client.js';
-import { ACTORS_TABLE, CHANNEL_EDITS_TABLE, PRODUCERS_TABLE, SCHEMA, SCHEMA_VERSION, TAGS_TABLE } from './schema.js';
+import { ACTORS_TABLE, CHANNEL_EDITS_TABLE, PRODUCERS_TABLE, SCAN_ISSUES_TABLE, SCHEMA, SCHEMA_VERSION, TAGS_TABLE } from './schema.js';
 
 type MigrationLogLevel = 'info' | 'error';
 
@@ -68,7 +68,7 @@ export function migrateDatabase(database: Database.Database, databasePath: strin
   }
 }
 
-/** Replays the known layout 6--12 additions, guarded by SQLite introspection. */
+/** Replays the known layout 6–14 additions, guarded by SQLite introspection. */
 function repairKnownSchema(database: Database.Database, databasePath: string): void {
   requireTable(database, 'progress', databasePath);
   requireTable(database, 'videos', databasePath);
@@ -78,6 +78,7 @@ function repairKnownSchema(database: Database.Database, databasePath: string): v
   database.exec(PRODUCERS_TABLE);
   addColumnIfMissing(database, 'producers', 'image_version', 'INTEGER NOT NULL DEFAULT 0');
   database.exec(TAGS_TABLE);
+  database.exec(SCAN_ISSUES_TABLE);
   addColumnIfMissing(database, 'videos', 'source_url', 'TEXT');
   addColumnIfMissing(database, 'videos', 'short_mode', "TEXT NOT NULL DEFAULT 'auto'");
   database.exec('CREATE INDEX IF NOT EXISTS idx_videos_short_mode ON videos(short_mode)');
@@ -86,12 +87,13 @@ function repairKnownSchema(database: Database.Database, databasePath: string): v
 function schemaNeedsRepair(database: Database.Database): boolean {
   return !hasColumn(database, 'progress', 'watched_at') || !hasColumn(database, 'videos', 'source_url') || !hasColumn(database, 'videos', 'short_mode') ||
     !hasColumn(database, 'producers', 'image_version') ||
-    ['channel_edits', 'actors', 'video_actors', 'producers', 'video_producers', 'tags', 'video_tags'].some((table) => !hasTable(database, table)) ||
-    ['idx_video_actors_video', 'idx_video_producers_video', 'idx_video_tags_video', 'idx_videos_short_mode'].some((index) => !hasIndex(database, index));
+    ['scan_issues', 'channel_edits', 'actors', 'video_actors', 'producers', 'video_producers', 'tags', 'video_tags'].some((table) => !hasTable(database, table)) ||
+    ['idx_scan_issues_channel', 'idx_video_actors_video', 'idx_video_producers_video', 'idx_video_tags_video', 'idx_videos_short_mode'].some((index) => !hasIndex(database, index));
 }
 
 function assertCurrentSchema(database: Database.Database, databasePath: string): void {
   const requiredColumns: Record<string, string[]> = {
+    scan_issues: ['path', 'channel_id', 'kind', 'detail', 'size', 'mtime', 'directory'],
     progress: ['watched_at'], videos: ['source_url', 'short_mode'], channel_edits: ['channel_id', 'title', 'plot', 'art_version'],
     actors: ['id', 'name', 'image_version', 'created_at'], video_actors: ['video_id', 'actor_id', 'position'],
     producers: ['id', 'name', 'image_version', 'created_at'], video_producers: ['video_id', 'producer_id', 'position'],
@@ -105,7 +107,7 @@ function assertCurrentSchema(database: Database.Database, databasePath: string):
       }
     }
   }
-  for (const index of ['idx_video_actors_video', 'idx_video_producers_video', 'idx_video_tags_video', 'idx_videos_short_mode']) {
+  for (const index of ['idx_scan_issues_channel', 'idx_video_actors_video', 'idx_video_producers_video', 'idx_video_tags_video', 'idx_videos_short_mode']) {
     if (!hasIndex(database, index)) throw new Error(`The database in ${databasePath} has an unsafe schema: missing index ${index}.`);
   }
   for (const [table, primaryKey] of Object.entries({

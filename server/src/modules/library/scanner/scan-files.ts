@@ -36,19 +36,19 @@ export async function pool<T>(items: T[], limit: number, worker: (item: T) => Pr
   const runners = Array.from({ length: Math.min(limit, items.length) }, async () => {
     while (index < items.length) {
       const item = items[index++];
-      try {
-        await worker(item);
-      } catch {
-        /* one bad file must not abort the whole scan */
-      }
+      await worker(item);
     }
   });
-  await Promise.all(runners);
+  const outcomes = await Promise.allSettled(runners);
+  for (const outcome of outcomes) {
+    if (outcome.status === 'rejected') throw outcome.reason;
+  }
 }
 
 export function groupVideoFiles(dir: string, files: fs.Dirent[]): { base: string; group: GroupedVideoFiles }[] {
-  const groups = new Map<string, GroupedVideoFiles>();
-  const groupFor = (base: string): GroupedVideoFiles => {
+  const groups = new Map<string, Omit<GroupedVideoFiles, 'video'>>();
+  const videos: { base: string; video: string }[] = [];
+  const groupFor = (base: string) => {
     let group = groups.get(base);
     if (!group) {
       group = { subtitles: [] };
@@ -64,7 +64,7 @@ export function groupVideoFiles(dir: string, files: fs.Dirent[]): { base: string
     const stem = name.slice(0, name.length - ext.length);
     const absolute = path.join(dir, name);
     if (VIDEO_EXT.has(ext)) {
-      groupFor(stem).video = absolute;
+      videos.push({ base: stem, video: absolute });
     } else if (ext === '.nfo') {
       groupFor(stem).nfo = absolute;
     } else if (IMAGE_EXT.includes(ext)) {
@@ -82,9 +82,5 @@ export function groupVideoFiles(dir: string, files: fs.Dirent[]): { base: string
     }
   }
 
-  const pending: { base: string; group: GroupedVideoFiles }[] = [];
-  groups.forEach((group, base) => {
-    if (group.video) pending.push({ base, group });
-  });
-  return pending;
+  return videos.map(({ base, video }) => ({ base, group: { ...groupFor(base), video } }));
 }

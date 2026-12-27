@@ -16,13 +16,14 @@ import path from 'node:path';
 import { watch, type FSWatcher } from 'chokidar';
 import { getSettings } from '../modules/settings/settings.service.js';
 import { runScan } from '../modules/library/scanner/scan-runner.js';
+import { VIDEO_EXT } from '../modules/library/scanner/scan-files.js';
 import { scanState } from '../modules/library/scanner/scan-state.js';
 
 /** How long the folder must be quiet before a scan starts. */
 const WATCH_DEBOUNCE_MS = 20_000;
 /** File types whose arrival or removal is worth a scan. */
 const RELEVANT_EXT = new Set([
-  '.mp4', '.mkv', '.webm', '.m4v', '.mov', '.avi', '.ts', '.flv',
+  ...VIDEO_EXT,
   '.nfo', '.jpg', '.jpeg', '.png', '.webp', '.srt', '.vtt',
 ]);
 
@@ -124,6 +125,7 @@ export function applyLibrarySettings(): void {
       };
 
       watcher.on('add', onChange);
+      watcher.on('change', onChange);
       watcher.on('unlink', onChange);
       watcher.on('addDir', () => queueScan('watcher'));
       watcher.on('unlinkDir', () => queueScan('watcher'));

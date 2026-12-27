@@ -2,7 +2,7 @@ import { db } from '../../../db/index.js';
 import { writeVideoNfo, type VideoNfo } from '../../../library/nfo.js';
 import type { ExistingVideo, VideoRow } from './scan.types.js';
 
-const SCAN_LOGIC_VERSION = 6;
+const SCAN_LOGIC_VERSION = 7;
 
 const upsertChannel = db.prepare(`
   INSERT INTO channels (id, folder, path, title, plot, poster, banner, fanart, nfo_mtime, last_seen)
@@ -12,7 +12,7 @@ const upsertChannel = db.prepare(`
     poster = excluded.poster, banner = excluded.banner, fanart = excluded.fanart,
     nfo_mtime = excluded.nfo_mtime, last_seen = excluded.last_seen
 `);
-const selectVideo = db.prepare('SELECT id, mtime, size, duration, chapters, short_mode FROM videos WHERE id = ?');
+const selectVideo = db.prepare('SELECT id, mtime, size, vcodec, chapters, short_mode FROM videos WHERE id = ?');
 const insertVideo = db.prepare(`
   INSERT INTO videos (
     id, channel_id, path, dir, rel_path, season, title, plot, aired,
@@ -36,7 +36,22 @@ const insertVideo = db.prepare(`
     youtube_id = COALESCE(excluded.youtube_id, videos.youtube_id), source_url = excluded.source_url,
     chapters = COALESCE(excluded.chapters, videos.chapters), short_mode = excluded.short_mode, last_seen = excluded.last_seen
 `);
-const touchVideosInDir = db.prepare('UPDATE videos SET last_seen = ? WHERE dir = ?');
+const touchVideo = db.prepare('UPDATE videos SET last_seen = ? WHERE path = ? AND channel_id = ?');
+const touchSubtree = db.prepare(`
+  UPDATE videos SET last_seen = ? WHERE channel_id = ? AND (dir = ? OR substr(dir, 1, length(?)) = ?)
+`);
+
+export function preserveScannedChannel(channelId: string, seenAt: number): void {
+  db.prepare('UPDATE channels SET last_seen = ? WHERE id = ?').run(seenAt, channelId);
+}
+
+export function preserveScannedVideo(channelId: string, file: string, seenAt: number): void {
+  touchVideo.run(seenAt, file, channelId);
+}
+
+export function preserveScannedSubtree(channelId: string, directory: string, prefix: string, seenAt: number): void {
+  touchSubtree.run(seenAt, channelId, directory, prefix, prefix);
+}
 const upsertScanDir = db.prepare(`
   INSERT INTO scan_dirs (path, mtime, last_seen) VALUES (?, ?, ?)
   ON CONFLICT(path) DO UPDATE SET mtime = excluded.mtime, last_seen = excluded.last_seen
@@ -69,20 +84,17 @@ export function isUnchangedDirectory(dir: string, mtime: number, full: boolean):
   return !full && known !== undefined && known.mtime === mtime;
 }
 
-export function touchDirectory(dir: string, mtime: number, seenAt: number): void {
-  touchVideosInDir.run(seenAt, dir);
-  upsertScanDir.run(dir, mtime, seenAt);
-}
-
 export function saveScanDirectory(dir: string, mtime: number, seenAt: number): void {
   upsertScanDir.run(dir, mtime, seenAt);
 }
 
-export function saveVideo(values: VideoRow): void {
+export const saveScannedVideo = db.transaction((values: VideoRow, nfo: VideoNfo, infoPath: string): void => {
   insertVideo.run(values);
-}
+  restoreVideoRelationships(values.id, nfo);
+  mirrorVideoRelationships(infoPath, values.id, nfo);
+});
 
-export function restoreVideoRelationships(videoId: string, nfo: VideoNfo | null): void {
+function restoreVideoRelationships(videoId: string, nfo: VideoNfo | null): void {
   if (!nfo) return;
   const relationships: [string[] | undefined, string[] | undefined, string, string, string][] = [
     [nfo.actorIds, nfo.actorNames, 'video_actors', 'actor_id', 'actors'],
@@ -138,7 +150,7 @@ function normalizePortableName(value: string): string {
   return value.normalize('NFKC').trim().replace(/\s+/g, ' ').toLocaleLowerCase();
 }
 
-export function mirrorVideoRelationships(file: string, videoId: string, nfo: VideoNfo | null): void {
+function mirrorVideoRelationships(file: string, videoId: string, nfo: VideoNfo | null): void {
   if (!nfo) return;
   const complete = nfo.actorIds !== undefined && nfo.producerIds !== undefined && nfo.tagIds !== undefined &&
     nfo.actorNames !== undefined && nfo.producerNames !== undefined && nfo.tagNames !== undefined;
@@ -172,9 +184,9 @@ export function knownVideoCount(): number {
   return (db.prepare('SELECT COUNT(*) AS n FROM videos').get() as { n: number }).n;
 }
 
-export function channelForRefresh(channelId: string): { folder: string; path: string; last_seen: number } | undefined {
-  return db.prepare('SELECT folder, path, last_seen FROM channels WHERE id = ?').get(channelId) as
-    | { folder: string; path: string; last_seen: number }
+export function channelForRefresh(channelId: string): { folder: string; path: string; last_seen: number; title: string } | undefined {
+  return db.prepare('SELECT folder, path, last_seen, title FROM channels WHERE id = ?').get(channelId) as
+    | { folder: string; path: string; last_seen: number; title: string }
     | undefined;
 }
 

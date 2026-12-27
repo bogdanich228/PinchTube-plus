@@ -1,6 +1,6 @@
 import { getSettings } from '../settings/settings.service.js';
-import { infoNfoPath, refreshVideoMetadata } from '../library/scanner/scan-runner.js';
-import { readVideoNfo, writeVideoNfo } from '../../library/nfo.js';
+import { infoNfoPath, readInfoNfo, refreshVideoMetadata } from '../library/scanner/scan-runner.js';
+import { writeVideoNfo } from '../../library/nfo.js';
 import { actorsForVideo, getVideo, mapVideo, producersForVideo, tagsForVideo } from './video.service.js';
 import * as repository from './video.repository.js';
 import type { Viewer } from './video.types.js';
@@ -28,10 +28,11 @@ export function updateVideoMetadata(viewer: Viewer, videoId: string, body: Video
   }
   const aired = airedText ? Date.parse(`${airedText}T00:00:00Z`) : null;
   if (airedText && !Number.isFinite(aired)) return { error: 'Use a valid release date' };
+  const root = getSettings().library.mediaPath;
   let file: string;
-  try { file = infoNfoPath(getSettings().library.mediaPath, row.path); }
+  try { file = infoNfoPath(root, row.path); }
   catch { return { error: 'Video is outside the configured media folder' }; }
-  const previous = readVideoNfo(file);
+  const previous = readInfoNfo(root, row.path);
   const shortMode = body.shortMode === 'short' || body.shortMode === 'regular' || body.shortMode === 'auto' ? body.shortMode : row.short_mode;
   const actorIds = Array.isArray(body.actorIds) ? body.actorIds.filter((id): id is string => typeof id === 'string') : [];
   const uniqueActorIds = [...new Set(actorIds)].slice(0, 50);
