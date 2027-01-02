@@ -91,7 +91,7 @@ export function registerStreamRoutes(app: FastifyInstance): void {
       if (controller.signal.aborted) return reply;
       const duration = row.duration ?? 0;
       const source: TranscodeSource = {
-        id: `${row.id}-preview-v2-${stat.size}-${stat.mtimeMs}-${duration}`,
+        id: `${row.id}-preview-v3-${stat.size}-${stat.mtimeMs}-${duration}`,
         path: row.path, duration, width: row.width, height: row.height,
       };
       const release = holdRendition(source.id, rendition.id);

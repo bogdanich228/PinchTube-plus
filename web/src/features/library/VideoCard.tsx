@@ -170,7 +170,7 @@ export function Thumb({ video, width = 480 }: { video: VideoDto; width?: number 
         previewOperation.current = generation;
         setPreviewing(true);
       }
-    }, 350);
+    }, 175);
   }, [releasePreview]);
 
   const stopPreview = useCallback(() => releasePreview(), [releasePreview]);

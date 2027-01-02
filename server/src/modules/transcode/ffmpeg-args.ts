@@ -5,19 +5,16 @@ import { isAudioOnly, outputSize } from '../../media/renditions.js';
 import type { Rendition } from '../../media/renditions.js';
 import type { TranscodeJobPlan, TranscodeSource } from './transcode.types.js';
 
-function previewClips(duration: number): { start: number; seconds: number }[] {
-  if (!Number.isFinite(duration) || duration <= 0) return [{ start: 0, seconds: 8 }];
-  if (duration <= 8) return [{ start: 0, seconds: duration }];
+const PREVIEW_SECONDS = 6;
 
-  // Reserve room for the tail and combine contiguous reads on network shares.
-  const starts = [0, Math.min(duration / 3, duration - 6), Math.min(2 * duration / 3, duration - 4), duration - 2];
-  const clips: { start: number; seconds: number }[] = [];
-  for (const start of starts) {
-    const previous = clips[clips.length - 1];
-    if (previous && previous.start + previous.seconds === start) previous.seconds += 2;
-    else clips.push({ start, seconds: 2 });
-  }
-  return clips;
+function previewClips(duration: number): { start: number; seconds: number }[] {
+  if (!Number.isFinite(duration) || duration <= 0) return [{ start: 0, seconds: PREVIEW_SECONDS }];
+  if (duration <= PREVIEW_SECONDS) return [{ start: 0, seconds: duration }];
+
+  return Array.from({ length: PREVIEW_SECONDS }, (_, index) => ({
+    start: index * duration / PREVIEW_SECONDS,
+    seconds: 1,
+  }));
 }
 
 function previewArgs(source: TranscodeSource, height: number, output: string): string[] {
@@ -31,7 +28,7 @@ function previewArgs(source: TranscodeSource, height: number, output: string): s
   const inputs = clips.map((_, index) => `[v${index}]`).join('');
   filters.push(`${inputs}concat=n=${clips.length}:v=1:a=0,scale=w='trunc(iw*min(1,${height}/ih)/2)*2':h='trunc(min(ih,${height})/2)*2'[out]`);
   return [
-    ...args, '-filter_complex', filters.join(';'), '-map', '[out]', '-an', '-t', '8',
+    ...args, '-filter_complex', filters.join(';'), '-map', '[out]', '-an', '-t', String(PREVIEW_SECONDS),
     '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '26', '-pix_fmt', 'yuv420p', '-r', '15',
     '-movflags', '+faststart', '-f', 'mp4', output,
   ];
