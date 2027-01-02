@@ -21,7 +21,7 @@ export interface TranscodeJobPlan {
   source: TranscodeSource;
   rendition: Rendition;
   segmentSeconds: number;
-  preview?: { file: string; temporary: string; seconds: number };
+  preview?: { file: string; temporary: string };
 }
 
 export interface TranscodeJob extends TranscodeJobPlan {

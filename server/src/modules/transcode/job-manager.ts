@@ -146,7 +146,7 @@ async function startJob(source: TranscodeSource, rendition: Rendition, startSegm
     await fsp.mkdir(dir, { recursive: true });
     if (!preview) await enforceJobLimit();
     if (preview && !hasSegmentWaiters(key)) throw cancellationError();
-    const accel = source.transport?.complete ? null : accelFor(source.id, rendition);
+    const accel = preview || source.transport?.complete ? null : accelFor(source.id, rendition);
     const plan: TranscodeJobPlan = {
       ...(preview ? { preview } : {}),
       key, videoId: source.id, renditionId: rendition.id, dir, startSegment,
@@ -228,7 +228,7 @@ export async function ensurePreview(source: TranscodeSource, rendition: Renditio
         throwIfAborted(signal);
         if (jobs.size >= getSettings().transcode.maxConcurrentJobs) return undefined;
         return startJob(source, rendition, 0, getSettings().transcode.segmentSeconds, {
-          file, temporary: `${file}.${randomUUID()}.tmp`, seconds: 6,
+          file, temporary: `${file}.${randomUUID()}.tmp`,
         });
       }), signal);
       if (job === null) return file;

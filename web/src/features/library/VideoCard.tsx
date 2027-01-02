@@ -73,14 +73,13 @@ export function Thumb({ video, width = 480 }: { video: VideoDto; width?: number 
   const [visible, setVisible] = useState(false);
   const [generatedThumb, setGeneratedThumb] = useState<string | null>(null);
   const thumbRef = useRef<HTMLDivElement>(null);
-  const transport = /^(mpegts|mpegtsraw)$/i.test(video.container ?? '');
   const [previewing, setPreviewing] = useState(false);
   const [previewReady, setPreviewReady] = useState(false);
   const previewRef = useRef<HTMLVideoElement>(null);
   const previewTimer = useRef<number | null>(null);
   const previewGeneration = useRef(0);
   const previewOperation = useRef<number | null>(null);
-  const previewStart = useRef(0);
+
   const { settings, user } = useApp();
   const saved = useIsSaved(user?.id ?? null, video.id);
   const dimmed = video.progress.watched && settings?.appearance.dimWatched !== false;
@@ -160,22 +159,18 @@ export function Thumb({ video, width = 480 }: { video: VideoDto; width?: number 
     }
   }, [clearPreviewTimer]);
 
-  // A short loop feels like YouTube's hover previews without asking the
-  // browser to download any video until the pointer is actually over a card.
   const startPreview = useCallback(() => {
     if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
     releasePreview(false);
     const generation = previewGeneration.current;
     setPreviewReady(false);
-    // Defer mounting by one task so a rapid pointer move can cancel it before
-    // the browser starts a request.
     previewTimer.current = window.setTimeout(() => {
       previewTimer.current = null;
       if (previewGeneration.current === generation) {
         previewOperation.current = generation;
         setPreviewing(true);
       }
-    }, 0);
+    }, 350);
   }, [releasePreview]);
 
   const stopPreview = useCallback(() => releasePreview(), [releasePreview]);
@@ -186,11 +181,6 @@ export function Thumb({ video, width = 480 }: { video: VideoDto; width?: number 
     const generation = previewOperation.current;
     if (generation === null || generation !== previewGeneration.current) return;
 
-    // Avoid spoilers from the very first frame while leaving enough room for
-    // a six-second loop, including on short clips.
-    const duration = Number.isFinite(player.duration) ? player.duration : video.duration ?? 0;
-    previewStart.current = duration > 12 ? Math.min(duration * 0.1, duration - 6) : 0;
-    player.currentTime = previewStart.current;
     void player.play()
       .then(() => {
         if (previewOperation.current === generation && previewGeneration.current === generation && previewRef.current === player) {
@@ -202,7 +192,7 @@ export function Thumb({ video, width = 480 }: { video: VideoDto; width?: number 
           releasePreview();
         }
       });
-  }, [releasePreview, video.duration]);
+  }, [releasePreview]);
 
   const setPreviewRef = useCallback((player: HTMLVideoElement | null) => {
     if (!player && previewRef.current) {
@@ -250,18 +240,13 @@ export function Thumb({ video, width = 480 }: { video: VideoDto; width?: number 
           key={video.id}
           ref={setPreviewRef}
           className="thumb-preview"
-          src={transport ? urls.preview(video.id) : urls.original(video.id)}
-          loop={transport}
+          src={urls.preview(video.id)}
+          loop
           muted
           playsInline
           preload="metadata"
           aria-hidden="true"
           onLoadedMetadata={playPreview}
-          onTimeUpdate={(event) => {
-            if (event.currentTarget.currentTime >= previewStart.current + 6) {
-              event.currentTarget.currentTime = previewStart.current;
-            }
-          }}
           onError={() => { addPlayerDiagnostic(video.id, 'previewErrors', 'media-error'); stopPreview(); }}
         />
       ) : null}

@@ -52,7 +52,7 @@ export async function sendMediaFile(
 
   reply.header('Accept-Ranges', 'bytes');
   reply.header('Content-Type', contentType);
-  reply.header('Cache-Control', 'private, max-age=3600');
+  if (!reply.hasHeader('Cache-Control')) reply.header('Cache-Control', 'private, max-age=3600');
   if (saveAs) reply.header('Content-Disposition', attachment(saveAs));
 
   // A range request ("bytes=1000-") gets just that part of the file.

@@ -5,8 +5,41 @@ import { isAudioOnly, outputSize } from '../../media/renditions.js';
 import type { Rendition } from '../../media/renditions.js';
 import type { TranscodeJobPlan, TranscodeSource } from './transcode.types.js';
 
+function previewClips(duration: number): { start: number; seconds: number }[] {
+  if (!Number.isFinite(duration) || duration <= 0) return [{ start: 0, seconds: 8 }];
+  if (duration <= 8) return [{ start: 0, seconds: duration }];
+
+  // Reserve room for the tail and combine contiguous reads on network shares.
+  const starts = [0, Math.min(duration / 3, duration - 6), Math.min(2 * duration / 3, duration - 4), duration - 2];
+  const clips: { start: number; seconds: number }[] = [];
+  for (const start of starts) {
+    const previous = clips[clips.length - 1];
+    if (previous && previous.start + previous.seconds === start) previous.seconds += 2;
+    else clips.push({ start, seconds: 2 });
+  }
+  return clips;
+}
+
+function previewArgs(source: TranscodeSource, height: number, output: string): string[] {
+  const args = ['-hide_banner', '-loglevel', 'error', '-nostdin', '-filter_complex_threads', '1'];
+  const clips = previewClips(source.duration);
+  const filters = clips.map(({ start, seconds }, index) => {
+    if (start > 0) args.push('-ss', start.toFixed(6));
+    args.push('-t', String(seconds), '-threads', '1', '-an', '-sn', '-dn', '-i', source.path);
+    return `[${index}:V:0]setpts=PTS-STARTPTS,fps=15:eof_action=pass,trim=duration=${seconds}[v${index}]`;
+  });
+  const inputs = clips.map((_, index) => `[v${index}]`).join('');
+  filters.push(`${inputs}concat=n=${clips.length}:v=1:a=0,scale=w='trunc(iw*min(1,${height}/ih)/2)*2':h='trunc(min(ih,${height})/2)*2'[out]`);
+  return [
+    ...args, '-filter_complex', filters.join(';'), '-map', '[out]', '-an', '-t', '8',
+    '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '26', '-pix_fmt', 'yuv420p', '-r', '15',
+    '-movflags', '+faststart', '-f', 'mp4', output,
+  ];
+}
+
 export function buildFfmpegArgs(job: TranscodeJobPlan, accel: Accel | null, seconds?: number): string[] {
   const { source, rendition, segmentSeconds, startSegment, dir } = job;
+  if (job.preview) return previewArgs(source, rendition.size, job.preview.temporary);
   const muxer = [
     ...(seconds ? ['-t', String(seconds)] : []),
     ...hlsMuxerArgs(segmentSeconds, startSegment, dir, seconds ? 'warm.m3u8' : 'ffmpeg.m3u8'),
@@ -30,8 +63,6 @@ export function buildFfmpegArgs(job: TranscodeJobPlan, accel: Accel | null, seco
     return args;
   }
 
-  // Bound input as well as output, even if no keyframe arrives in the clip.
-  if (job.preview) args.push('-t', String(job.preview.seconds));
   args.push(...hwDecodeArgs(accel));
   if (start > 0) args.push('-ss', String(start));
   args.push('-i', source.path, '-map', '0:v:0', '-map', '0:a:0?', '-sn', '-dn');
@@ -52,11 +83,6 @@ export function buildFfmpegArgs(job: TranscodeJobPlan, accel: Accel | null, seco
   } else {
     if (source.transport) args.push('-af', 'aresample=async=1000');
     args.push('-c:a', 'aac', '-b:a', `${rendition.audioBitrate}k`, '-ac', '2', '-ar', '48000');
-  }
-  if (job.preview) {
-    if (source.transport?.copyAudio) args.push('-bsf:a', 'aac_adtstoasc');
-    args.push('-t', String(job.preview.seconds), '-movflags', '+faststart', '-f', 'mp4', job.preview.temporary);
-    return args;
   }
   if (start > 0) args.push('-output_ts_offset', String(start));
   args.push('-muxdelay', '0', '-muxpreload', '0', ...muxer);

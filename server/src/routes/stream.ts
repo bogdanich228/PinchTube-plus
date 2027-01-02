@@ -77,22 +77,28 @@ export function registerStreamRoutes(app: FastifyInstance): void {
 
   app.get<{ Params: StreamParams }>('/api/stream/:id/preview.mp4', async (request, reply) => {
     const row = getVideo(request.user!, String(request.params.id));
-    if (!row || !isTransportStream(row)) return reply.code(404).send({ error: 'Video not found' });
-    const rendition = streamRendition('original', true, settingsFor(request.user!.id).playback.maxQuality);
-    if (!rendition) return reply.code(403).send({ error: 'Original quality is disabled in settings' });
+    if (!row) return reply.code(404).send({ error: 'Video not found' });
+    const maxQuality = settingsFor(request.user!.id).playback.maxQuality;
+    if (maxQuality === 'audio') return reply.code(403).send({ error: 'Video is disabled in settings' });
+    const rendition = renditionsFor(480, maxQuality)[0];
 
     const controller = new AbortController();
     const abort = () => controller.abort();
     request.raw.once('aborted', abort);
     reply.raw.once('close', abort);
     try {
-      const source = await transportSource(row, rendition.id, getSettings().transcode.segmentSeconds);
+      const stat = await fsp.stat(row.path);
       if (controller.signal.aborted) return reply;
-      source.id += '-preview-v1';
+      const duration = row.duration ?? 0;
+      const source: TranscodeSource = {
+        id: `${row.id}-preview-v2-${stat.size}-${stat.mtimeMs}-${duration}`,
+        path: row.path, duration, width: row.width, height: row.height,
+      };
       const release = holdRendition(source.id, rendition.id);
       try {
         const file = await ensurePreview(source, rendition, controller.signal);
         if (controller.signal.aborted) return reply;
+        reply.header('Cache-Control', 'private, no-cache');
         return await sendMediaFile(request, reply, file, 'video/mp4');
       } finally {
         release();
