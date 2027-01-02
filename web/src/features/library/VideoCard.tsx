@@ -73,6 +73,7 @@ export function Thumb({ video, width = 480 }: { video: VideoDto; width?: number 
   const [visible, setVisible] = useState(false);
   const [generatedThumb, setGeneratedThumb] = useState<string | null>(null);
   const thumbRef = useRef<HTMLDivElement>(null);
+  const transport = /^(mpegts|mpegtsraw)$/i.test(video.container ?? '');
   const [previewing, setPreviewing] = useState(false);
   const [previewReady, setPreviewReady] = useState(false);
   const previewRef = useRef<HTMLVideoElement>(null);
@@ -249,7 +250,8 @@ export function Thumb({ video, width = 480 }: { video: VideoDto; width?: number 
           key={video.id}
           ref={setPreviewRef}
           className="thumb-preview"
-          src={urls.original(video.id)}
+          src={transport ? urls.preview(video.id) : urls.original(video.id)}
+          loop={transport}
           muted
           playsInline
           preload="metadata"

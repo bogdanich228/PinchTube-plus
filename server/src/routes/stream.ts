@@ -28,7 +28,7 @@ import { parseSubtitles } from '../modules/video/video.mapper.js';
 import { downloadName, sendMediaFile } from '../lib/send-file.js';
 import { allowOriginal, isTransportStream, streamRendition, renditionsFor, shortSide } from '../media/renditions.js';
 import { masterPlaylist, segmentCountFor, variantPlaylist } from '../media/hls.js';
-import { encodeStatus, ensurePlaylist, ensureSegment, transportSource, holdRendition, warmSegments, type TranscodeSource } from '../modules/transcode/transcode.service.js';
+import { encodeStatus, ensurePlaylist, ensurePreview, ensureSegment, transportSource, holdRendition, warmSegments, type TranscodeSource } from '../modules/transcode/transcode.service.js';
 
 interface StreamParams { id: string; rendition?: string; segment?: string; file?: string; }
 interface StreamQuery { download?: string; }
@@ -73,6 +73,38 @@ export function registerStreamRoutes(app: FastifyInstance): void {
     const contentType = isTransportStream(row) ? 'video/mp2t' : CONTAINER_TYPES[extension] ?? 'application/octet-stream';
     const saveAs = request.query?.download === '1' ? downloadName(row.title, extension.slice(1) || 'mp4') : undefined;
     return sendMediaFile(request, reply, row.path, contentType, saveAs);
+  });
+
+  app.get<{ Params: StreamParams }>('/api/stream/:id/preview.mp4', async (request, reply) => {
+    const row = getVideo(request.user!, String(request.params.id));
+    if (!row || !isTransportStream(row)) return reply.code(404).send({ error: 'Video not found' });
+    const rendition = streamRendition('original', true, settingsFor(request.user!.id).playback.maxQuality);
+    if (!rendition) return reply.code(403).send({ error: 'Original quality is disabled in settings' });
+
+    const controller = new AbortController();
+    const abort = () => controller.abort();
+    request.raw.once('aborted', abort);
+    reply.raw.once('close', abort);
+    try {
+      const source = await transportSource(row, rendition.id, getSettings().transcode.segmentSeconds);
+      if (controller.signal.aborted) return reply;
+      source.id += '-preview-v1';
+      const release = holdRendition(source.id, rendition.id);
+      try {
+        const file = await ensurePreview(source, rendition, controller.signal);
+        if (controller.signal.aborted) return reply;
+        return await sendMediaFile(request, reply, file, 'video/mp4');
+      } finally {
+        release();
+      }
+    } catch (error) {
+      if (controller.signal.aborted || reply.sent) return reply;
+      request.log.warn(`preview ${row.id} failed: ${errorText(error)}`);
+      return reply.code(503).send({ error: 'Could not prepare preview' });
+    } finally {
+      request.raw.removeListener('aborted', abort);
+      reply.raw.removeListener('close', abort);
+    }
   });
 
   // ---- HLS ----------------------------------------------------------------

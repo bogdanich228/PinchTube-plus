@@ -7,6 +7,7 @@ export {
   activeJobs,
   encodeStatus,
   ensurePlaylist,
+  ensurePreview,
   ensureSegment,
   holdRendition,
   markHardwareFailed,

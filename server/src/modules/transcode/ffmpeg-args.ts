@@ -30,6 +30,8 @@ export function buildFfmpegArgs(job: TranscodeJobPlan, accel: Accel | null, seco
     return args;
   }
 
+  // Bound input as well as output, even if no keyframe arrives in the clip.
+  if (job.preview) args.push('-t', String(job.preview.seconds));
   args.push(...hwDecodeArgs(accel));
   if (start > 0) args.push('-ss', String(start));
   args.push('-i', source.path, '-map', '0:v:0', '-map', '0:a:0?', '-sn', '-dn');
@@ -50,6 +52,11 @@ export function buildFfmpegArgs(job: TranscodeJobPlan, accel: Accel | null, seco
   } else {
     if (source.transport) args.push('-af', 'aresample=async=1000');
     args.push('-c:a', 'aac', '-b:a', `${rendition.audioBitrate}k`, '-ac', '2', '-ar', '48000');
+  }
+  if (job.preview) {
+    if (source.transport?.copyAudio) args.push('-bsf:a', 'aac_adtstoasc');
+    args.push('-t', String(job.preview.seconds), '-movflags', '+faststart', '-f', 'mp4', job.preview.temporary);
+    return args;
   }
   if (start > 0) args.push('-output_ts_offset', String(start));
   args.push('-muxdelay', '0', '-muxpreload', '0', ...muxer);

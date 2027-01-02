@@ -360,6 +360,7 @@ export const urls = {
   actorImage: (id: string, version = 0) => `/api/images/actors/${id}?v=${version}`,
   producerImage: (id: string, version = 0) => `/api/images/producers/${id}?v=${version}`,
   original: (id: string) => `/api/stream/${id}/original`,
+  preview: (id: string) => `/api/stream/${id}/preview.mp4`,
   hlsMaster: (id: string) => `/api/stream/${id}/master.m3u8`,
   hlsVariant: (id: string, rendition: string) => `/api/stream/${id}/${rendition}/index.m3u8`,
   hlsAudio: (id: string) => `/api/stream/${id}/audio/index.m3u8`,

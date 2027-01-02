@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { renameSync } from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
@@ -115,7 +116,7 @@ async function stopJob(job: TranscodeJob, reason: string): Promise<void> {
     try { job.proc.kill('SIGKILL'); } catch { /* already dead */ }
   }
   log.debug(`transcode: stopped ${job.key} (${reason})`);
-  if (warmers.has(job.key)) return;
+  if (job.preview || warmers.has(job.key)) return;
   try {
     const names = await fsp.readdir(job.dir);
     await Promise.all(names.filter((name) => name.endsWith('.tmp')).map((name) => fsp.rm(path.join(job.dir, name), { force: true })));
@@ -136,15 +137,18 @@ async function enforceJobLimit(): Promise<void> {
   }
 }
 
-async function startJob(source: TranscodeSource, rendition: Rendition, startSegment: number, segmentSeconds: number): Promise<TranscodeJob> {
+async function startJob(source: TranscodeSource, rendition: Rendition, startSegment: number, segmentSeconds: number,
+  preview?: TranscodeJobPlan['preview']): Promise<TranscodeJob> {
   const key = `${source.id}/${rendition.id}`;
   const dir = renditionDir(source.id, rendition.id);
   const release = holdCacheDir(dir);
   try {
     await fsp.mkdir(dir, { recursive: true });
-    await enforceJobLimit();
+    if (!preview) await enforceJobLimit();
+    if (preview && !hasSegmentWaiters(key)) throw cancellationError();
     const accel = source.transport?.complete ? null : accelFor(source.id, rendition);
     const plan: TranscodeJobPlan = {
+      ...(preview ? { preview } : {}),
       key, videoId: source.id, renditionId: rendition.id, dir, startSegment,
       usedHw: accel !== null, encoder: accel ? accel.kind : 'software', source, rendition, segmentSeconds,
     };
@@ -165,7 +169,15 @@ async function startJob(source: TranscodeSource, rendition: Rendition, startSegm
       job.exited = true;
       job.exitCode = code;
       if (jobs.get(key) === job) jobs.delete(key);
-      if (source.transport?.complete && !job.killed && code === 0) {
+      if (preview) {
+        try {
+          if (!job.killed && code === 0) renameSync(preview.temporary, preview.file);
+        } catch (error) {
+          log.warn(`transcode: cannot publish ${key}: ${error}`);
+        } finally {
+          void fsp.rm(preview.temporary, { force: true }).catch(() => {});
+        }
+      } else if (source.transport?.complete && !job.killed && code === 0) {
         try {
           renameSync(path.join(dir, 'ffmpeg.m3u8'), path.join(dir, 'ready.m3u8'));
         } catch (error) {
@@ -193,6 +205,48 @@ async function startJob(source: TranscodeSource, rendition: Rendition, startSegm
   } catch (error) {
     release();
     throw error;
+  }
+}
+
+// Keep clip jobs and cache entries separate from full-length playback.
+// Each producer owns its temporary file, including during rapid re-entry.
+export async function ensurePreview(source: TranscodeSource, rendition: Rendition, signal: AbortSignal): Promise<string> {
+  const key = `${source.id}/${rendition.id}`;
+  const file = path.join(renditionDir(source.id, rendition.id), 'preview.mp4');
+  const deadline = Date.now() + SEGMENT_WAIT_MS;
+  addSegmentWaiter(key);
+  try {
+    while (Date.now() < deadline) {
+      throwIfAborted(signal);
+      const job = await withAbort(oneAtATime(async () => {
+        throwIfAborted(signal);
+        const running = jobs.get(key);
+        if (running) return running;
+        try { await fsp.access(file); return null; } catch { /* cold cache */ }
+        throwIfAborted(signal);
+        await enforceJobLimit();
+        throwIfAborted(signal);
+        if (jobs.size >= getSettings().transcode.maxConcurrentJobs) return undefined;
+        return startJob(source, rendition, 0, getSettings().transcode.segmentSeconds, {
+          file, temporary: `${file}.${randomUUID()}.tmp`, seconds: 6,
+        });
+      }), signal);
+      if (job === null) return file;
+      if (job) {
+        while (!job.exited && !job.killed && Date.now() < deadline) {
+          job.lastAccess = Date.now();
+          await delay(POLL_MS, signal);
+        }
+        await fsp.access(file);
+        return file;
+      }
+      await delay(POLL_MS, signal);
+    }
+    throw new Error('Timed out waiting for preview');
+  } finally {
+    removeSegmentWaiter(key);
+    const job = jobs.get(key);
+    if (job?.preview && !hasSegmentWaiters(key)) await stopJob(job, 'no preview viewers');
   }
 }
 
